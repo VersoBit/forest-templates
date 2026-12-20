@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fixture tests for the parsing and variant logic in check-template-updates.sh (no network).
+# Fixture tests for parsing, variant, URL and path guards in check-template-updates.sh (no network).
 set -euo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -16,6 +16,26 @@ check() {
         failures=$((failures + 1))
     else
         echo "PASS $name"
+    fi
+}
+
+check_accepts() {
+    local name=$1
+    shift
+    if "$@" >/dev/null 2>&1; then
+        check "$name" "accepted" "accepted"
+    else
+        check "$name" "accepted" "rejected"
+    fi
+}
+
+check_rejects() {
+    local name=$1
+    shift
+    if "$@" >/dev/null 2>&1; then
+        check "$name" "rejected" "accepted"
+    else
+        check "$name" "rejected" "rejected"
     fi
 }
 
@@ -78,6 +98,10 @@ split_tag v2026.9.24
 check "calendar tag scheme" "1" "$TAG_CALENDAR"
 split_tag v1.0.8
 check "ordinary tag scheme" "0" "$TAG_CALENDAR"
+split_tag v0.63.18.2
+check "four component version" "4" "$TAG_COMPONENTS"
+split_tag v0.66.2
+check "three component version" "3" "$TAG_COMPONENTS"
 
 compare_case "postgres same major and newer major" "17.11-alpine" \
     "update|17.12-alpine|18.1-alpine|17|18" \
@@ -106,6 +130,15 @@ compare_case "Hermes keeps calendar tags out of ordinary versions" "v0.22.2" \
 compare_case "calendar family ignores ordinary versions" "2026.10.4" \
     "update|2026.12.16|2026.12.16|2026|2026" \
     2026.10.4 2026.12.16 9999.0.0
+compare_case "code-server ignores Fedora numeric alias" "4.139.1" \
+    "update|4.151.0|4.151.0|4|4" \
+    4.139.1 4.151.0 4.151 39 1.621 4.151.0-39
+compare_case "kafka-ui ignores commit ID alias" "v1.5.0" \
+    "update|v1.5.1|v1.5.1|1|1" \
+    v1.5.0 v1.5.1 1.6 5512187 6415979
+compare_case "metabase keeps 3-to-4 component releases" "v0.63.18.2" \
+    "update|v0.66.2|v0.66.2|0|0" \
+    v0.63.18.2 v0.66 v0.66.2
 compare_case "non-single numeric tags are ignored" "1.27.3" \
     "update|1.27.4|1.27.4|1|1" \
     1.27.3 1.27.4 28 20230811
@@ -115,6 +148,161 @@ compare_case "pinned tag present with no newer variant" "6.6-24.04_edge" \
 compare_case "no matching variant" "1.2.3-alpine" \
     "nomatch|-alpine" \
     1.2.3 1.3.0-debian
+
+check_accepts "registry target docker hub" valid_registry_target registry-1.docker.io library/postgres
+check_accepts "registry target ghcr" valid_registry_target ghcr.io org/repo
+check_accepts "registry target with port" valid_registry_target registry.example:5000 app
+check_rejects "registry target slash host rejected" valid_registry_target evil.example/path repo
+check_rejects "registry target dotdot host rejected" valid_registry_target .. repo
+check_rejects "registry target dotdot path rejected" valid_registry_target registry.example ../escape
+check_rejects "registry target nested dotdot rejected" valid_registry_target registry.example org/../escape
+check_rejects "registry target absolute path rejected" valid_registry_target registry.example /abs/repo
+check_rejects "registry target empty segment rejected" valid_registry_target registry.example org//repo
+check_rejects "registry target whitespace rejected" valid_registry_target registry.example "org/repo name"
+check_rejects "registry target dot segment rejected" valid_registry_target registry.example org/.
+
+check "HTTPS bearer realm" "https://auth.docker.io/token" \
+    "$(bearer_realm 'Bearer realm="https://auth.docker.io/token",service="registry.docker.io",scope="repository:library/postgres:pull"')"
+check_rejects "HTTP bearer realm rejected" bearer_realm 'Bearer realm="http://auth.docker.io/token",service="registry.docker.io"'
+check_rejects "malformed bearer realm rejected" bearer_realm 'Bearer realm="https://auth.docker.io/token bad"'
+check_rejects "non-bearer challenge rejected" bearer_realm 'Basic realm="https://auth.example"'
+
+header_file=$(mktemp)
+printf '%s\n' 'WWW-Authenticate: Bearer realm="http://auth.example/token",service="x"' > "$header_file"
+check_rejects "auth_token rejects non-HTTPS realm before networking" auth_token "$header_file"
+rm -f "$header_file"
+
+check "relative pagination link" "https://registry-1.docker.io/v2/library/postgres/tags/list?last=x&n=1000" \
+    "$(next_page_url registry-1.docker.io '/v2/library/postgres/tags/list?last=x&n=1000')"
+check "same-host absolute pagination link" "https://ghcr.io/v2/org/repo/tags/list?page=2" \
+    "$(next_page_url ghcr.io 'https://ghcr.io/v2/org/repo/tags/list?page=2')"
+check "registry with port pagination link" "https://registry.example:5000/v2/app/tags/list?page=2" \
+    "$(next_page_url registry.example:5000 '/v2/app/tags/list?page=2')"
+check_rejects "HTTP pagination link rejected" next_page_url registry-1.docker.io 'http://registry-1.docker.io/v2/library/postgres/tags/list'
+check_rejects "cross-host pagination link rejected" next_page_url ghcr.io 'https://evil.example/v2/org/repo/tags/list'
+check_rejects "host-suffix pagination link rejected" next_page_url ghcr.io 'https://ghcr.io.evil.example/v2/org/repo/tags/list'
+check_rejects "protocol-relative pagination link rejected" next_page_url ghcr.io '//evil.example/v2/org/repo/tags/list'
+check_rejects "relative without v2 rejected" next_page_url ghcr.io 'org/repo/tags/list'
+check_rejects "relative non-v2 path rejected" next_page_url ghcr.io '/other/path'
+
+fakebin=$(mktemp -d)
+cat > "$fakebin/curl" <<'SH'
+#!/usr/bin/env bash
+set -euo pipefail
+hdr="" body="" url="" want_status=0
+while (($#)); do
+    case $1 in
+        -D) hdr=$2; shift 2 ;;
+        -o) body=$2; shift 2 ;;
+        -w) want_status=1; shift 2 ;;
+        --max-time | --proto | -H | --data-urlencode) shift 2 ;;
+        -fsS | -G | -sS) shift ;;
+        http*) url=$1; shift ;;
+        *) shift ;;
+    esac
+done
+printf '%s\n' "$url" >> "$FAKE_CURL_LOG"
+count=1
+if [[ -f $FAKE_CURL_COUNT ]]; then
+    count=$(( $(cat "$FAKE_CURL_COUNT") + 1 ))
+fi
+printf '%s' "$count" > "$FAKE_CURL_COUNT"
+if [[ -n ${FAKE_CURL_TOKEN_URL:-} && $url == "$FAKE_CURL_TOKEN_URL" ]]; then
+    if [[ -n $hdr ]]; then
+        printf 'HTTP/1.1 200 OK\r\n\r\n' > "$hdr"
+    fi
+    if [[ -n $body ]]; then
+        cp "$FAKE_CURL_DIR/token_body" "$body"
+    else
+        cat "$FAKE_CURL_DIR/token_body"
+    fi
+    if (( want_status )); then
+        printf '200'
+    fi
+    exit 0
+fi
+cp "$FAKE_CURL_DIR/headers.$count" "$hdr"
+cp "$FAKE_CURL_DIR/body.$count" "$body"
+status=${FAKE_CURL_STATUS:-200}
+if [[ -f $FAKE_CURL_DIR/status.$count ]]; then
+    status=$(cat "$FAKE_CURL_DIR/status.$count")
+fi
+if (( want_status )); then
+    printf '%s' "$status"
+fi
+SH
+chmod +x "$fakebin/curl"
+
+run_fake_fetch() {
+    local fixtures=$1 status=$2 token_url=${3:-}
+    local work old_path old_tmp
+    work=$(mktemp -d)
+    old_path=$PATH
+    old_tmp=$TMP
+    PATH="$fakebin:$PATH"
+    TMP=$work
+    FETCH_ERROR=""
+    export FAKE_CURL_LOG="$work/calls" FAKE_CURL_COUNT="$work/count" FAKE_CURL_DIR="$fixtures"
+    export FAKE_CURL_STATUS="$status" FAKE_CURL_TOKEN_URL="$token_url"
+    if fetch_tags registry-1.docker.io library/postgres "$work/tags" >/dev/null 2>&1; then
+        FAKE_RC=0
+    else
+        FAKE_RC=$?
+    fi
+    FAKE_ERR=$FETCH_ERROR
+    FAKE_WORK=$work
+    PATH=$old_path
+    TMP=$old_tmp
+}
+
+fixture=$(mktemp -d)
+printf 'HTTP/1.1 200 OK\r\nLink: </v2/library/postgres/tags/list?last=17.12-alpine&n=1000>; rel="next"\r\n' > "$fixture/headers.1"
+printf '{"tags":["17.11-alpine"]}\n' > "$fixture/body.1"
+printf 'HTTP/1.1 200 OK\r\n' > "$fixture/headers.2"
+printf '{"tags":["17.12-alpine"]}\n' > "$fixture/body.2"
+run_fake_fetch "$fixture" 200
+check "same-host pagination succeeds" "0" "$FAKE_RC"
+check "same-host pagination collects both pages" "17.11-alpine 17.12-alpine" \
+    "$(tr '\n' ' ' < "$FAKE_WORK/tags" | sed 's/ $//')"
+check "same-host pagination requests two pages" "2" "$(wc -l < "$FAKE_WORK/calls" | tr -d ' ')"
+check "relative pagination keeps original host" \
+    "https://registry-1.docker.io/v2/library/postgres/tags/list?last=17.12-alpine&n=1000" \
+    "$(sed -n '2p' "$FAKE_WORK/calls")"
+rm -rf "$fixture" "$FAKE_WORK"
+
+fixture=$(mktemp -d)
+printf 'HTTP/1.1 200 OK\r\nLink: <https://evil.example/v2/library/postgres/tags/list?page=2>; rel="next"\r\n' > "$fixture/headers.1"
+printf '{"tags":["17.11-alpine"]}\n' > "$fixture/body.1"
+run_fake_fetch "$fixture" 200
+check "cross-host pagination rejected" "5" "$FAKE_RC"
+check "cross-host pagination reports safe failure" "yes" \
+    "$([[ $FAKE_ERR == *"unsafe pagination link rejected"* ]] && echo yes || echo no)"
+check "cross-host pagination does not follow link" "1" "$(wc -l < "$FAKE_WORK/calls" | tr -d ' ')"
+rm -rf "$fixture" "$FAKE_WORK"
+
+fixture=$(mktemp -d)
+printf 'HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Bearer realm="http://auth.example/token",service="x"\r\n' > "$fixture/headers.1"
+printf '{"errors":[{"code":"UNAUTHORIZED"}]}\n' > "$fixture/body.1"
+run_fake_fetch "$fixture" 401
+check "non-HTTPS token realm rejected" "4" "$FAKE_RC"
+check "non-HTTPS token realm does not fetch a token" "1" "$(wc -l < "$FAKE_WORK/calls" | tr -d ' ')"
+rm -rf "$fixture" "$FAKE_WORK"
+
+fixture=$(mktemp -d)
+printf 'HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Bearer realm="https://auth.example/token",service="x",scope="y"\r\n' > "$fixture/headers.1"
+printf '{"errors":[{"code":"UNAUTHORIZED"}]}\n' > "$fixture/body.1"
+printf '401' > "$fixture/status.1"
+printf 'HTTP/1.1 200 OK\r\n' > "$fixture/headers.3"
+printf '{"tags":["17.11-alpine"]}\n' > "$fixture/body.3"
+printf '200' > "$fixture/status.3"
+printf '{"token":"abc"}\n' > "$fixture/token_body"
+run_fake_fetch "$fixture" 401 "https://auth.example/token"
+check "HTTPS token realm authentication succeeds" "0" "$FAKE_RC"
+check "HTTPS token realm requests token then retries registry" "3" "$(wc -l < "$FAKE_WORK/calls" | tr -d ' ')"
+check "HTTPS token request uses challenge realm" "https://auth.example/token" "$(sed -n '2p' "$FAKE_WORK/calls")"
+check "retry stays on original registry host" "https://registry-1.docker.io/v2/library/postgres/tags/list?n=1000" \
+    "$(sed -n '3p' "$FAKE_WORK/calls")"
+rm -rf "$fixture" "$FAKE_WORK" "$fakebin"
 
 if (( failures > 0 )); then
     echo "$failures test(s) failed" >&2

@@ -44,11 +44,12 @@ parse_image_ref() {
 }
 
 # split_tag TAG
-# Sets TAG_VERSION, TAG_MAJOR, TAG_CALENDAR, TAG_SORT_KEY and TAG_VARIANT, or returns 1 for a non-version tag.
+# Sets TAG_VERSION, TAG_MAJOR, TAG_COMPONENTS, TAG_CALENDAR, TAG_SORT_KEY and TAG_VARIANT,
+# or returns 1 for a non-version tag.
 # TAG_VARIANT keeps meaningful suffixes (such as -alpine, -php8.3-apache or -v8) but normalizes
 # build dates, timestamps and commit hashes so tags of the same variant compare as one family.
 split_tag() {
-    local tag=$1 full version rest match first
+    local tag=$1 full version rest match first dots
     if [[ $tag =~ ^[^0-9]*([0-9]{4}-[0-9]{2}-[0-9]{2}) ]]; then
         version=${BASH_REMATCH[1]}
         rest=${tag/"$version"/}
@@ -62,6 +63,8 @@ split_tag() {
         return 1
     fi
     TAG_MAJOR=${TAG_VERSION%%.*}
+    dots=${TAG_VERSION//[!.]/}
+    TAG_COMPONENTS=$((${#dots} + 1))
     TAG_CALENDAR=0
     first=${TAG_VERSION%%.*}
     if [[ $first =~ ^(19|20|21)[0-9]{2}$ ]]; then
@@ -95,7 +98,7 @@ split_tag() {
 compare_tags() {
     local tag=$1 file=$2
     split_tag "$tag" || return 1
-    local pinned_version=$TAG_VERSION pinned_variant=$TAG_VARIANT pinned_major=$TAG_MAJOR pinned_key=$TAG_SORT_KEY pinned_calendar=$TAG_CALENDAR
+    local pinned_version=$TAG_VERSION pinned_variant=$TAG_VARIANT pinned_major=$TAG_MAJOR pinned_key=$TAG_SORT_KEY pinned_calendar=$TAG_CALENDAR pinned_components=$TAG_COMPONENTS
     local candidate candidate_major candidate_key family=0 passed_sentinel=0 work
     local latest_same="" latest_any="" latest_any_major=""
     work=$(mktemp)
@@ -107,8 +110,13 @@ compare_tags() {
         fi
         split_tag "$candidate" || continue
         [[ $TAG_VARIANT == "$pinned_variant" && $TAG_CALENDAR == "$pinned_calendar" ]] || continue
-        if [[ $pinned_version == *.* && $TAG_VERSION != *.* ]]; then
-            continue
+        if [[ $pinned_version == *.* ]]; then
+            if (( TAG_COMPONENTS < 2 )); then
+                continue
+            fi
+            if (( pinned_components >= 3 && TAG_COMPONENTS < 3 )); then
+                continue
+            fi
         fi
         candidate_key=$TAG_SORT_KEY
         candidate_major=$TAG_MAJOR
@@ -142,15 +150,44 @@ compare_tags() {
     fi
 }
 
+valid_registry_target() {
+    local host=$1 path=$2 component
+    local -a components=()
+    [[ $host =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]+)?$ ]] || return 1
+    [[ $path =~ ^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$ ]] || return 1
+    IFS=/ read -r -a components <<< "$path"
+    for component in "${components[@]}"; do
+        [[ $component != . && $component != .. ]] || return 1
+    done
+}
+
+bearer_realm() {
+    local www=$1 realm
+    [[ $www == Bearer* ]] || return 1
+    realm=$(sed -n 's/.*realm="\([^"]*\)".*/\1/p' <<< "$www")
+    [[ $realm =~ ^https://[^/?#[:space:]]+([/?#][^[:space:]]*)?$ ]] || return 1
+    printf '%s' "$realm"
+}
+
+next_page_url() {
+    local host=$1 next=$2
+    [[ -n $host && -n $next && $next != *[[:space:]]* ]] || return 1
+    if [[ $next == /v2/* ]]; then
+        printf 'https://%s%s' "$host" "$next"
+    elif [[ $next == "https://${host}/"* ]]; then
+        printf '%s' "$next"
+    else
+        return 1
+    fi
+}
+
 auth_token() {
     local headers=$1 www realm service scope
     www=$(awk 'tolower($1) == "www-authenticate:" { sub(/^[^:]*:[[:space:]]*/, ""); print; exit }' "$headers")
-    [[ $www == Bearer* ]] || return 1
-    realm=$(sed -n 's/.*realm="\([^"]*\)".*/\1/p' <<< "$www")
-    [[ -n $realm ]] || return 1
+    realm=$(bearer_realm "$www") || return 1
     service=$(sed -n 's/.*service="\([^"]*\)".*/\1/p' <<< "$www")
     scope=$(sed -n 's/.*scope="\([^"]*\)".*/\1/p' <<< "$www")
-    local args=(-fsS --max-time 30 -G)
+    local args=(-fsS --max-time 30 --proto '=https' -G)
     if [[ -n $service ]]; then
         args+=(--data-urlencode "service=$service")
     fi
@@ -167,7 +204,7 @@ auth_token() {
 fetch_tags() {
     local host=$1 repo=$2 outfile=$3
     local url="https://${host}/v2/${repo}/tags/list?n=1000"
-    local token="" tried_auth=0 pages=0 status link next
+    local token="" tried_auth=0 pages=0 status link next next_url
     local headers="$TMP/headers" body="$TMP/body" err="$TMP/curl.err"
     : > "$outfile"
     while :; do
@@ -177,10 +214,10 @@ fetch_tags() {
             return 3
         fi
         if [[ -n $token ]]; then
-            status=$(curl -sS --max-time 30 -D "$headers" -o "$body" -w '%{http_code}' \
+            status=$(curl -sS --proto '=https' --max-time 30 -D "$headers" -o "$body" -w '%{http_code}' \
                 -H "Authorization: Bearer $token" "$url" 2>"$err") || status=000
         else
-            status=$(curl -sS --max-time 30 -D "$headers" -o "$body" -w '%{http_code}' \
+            status=$(curl -sS --proto '=https' --max-time 30 -D "$headers" -o "$body" -w '%{http_code}' \
                 "$url" 2>"$err") || status=000
         fi
         if [[ $status == 401 && -z $token && $tried_auth == 0 ]]; then
@@ -217,11 +254,11 @@ fetch_tags() {
         if [[ -z $next ]]; then
             return 0
         fi
-        if [[ $next == http* ]]; then
-            url=$next
-        else
-            url="https://${host}${next}"
+        if ! next_url=$(next_page_url "$host" "$next"); then
+            FETCH_ERROR="unsafe pagination link rejected (must stay on https://${host})"
+            return 5
         fi
+        url=$next_url
     done
 }
 
@@ -325,8 +362,19 @@ main() {
             skip_lines+=("- \`$ref\` ($templates): non-version tag \`$IMG_TAG\`; check manually")
             continue
         fi
+        if ! valid_registry_target "$REG_HOST" "$REG_PATH"; then
+            skip_lines+=("- \`$ref\` ($templates): invalid registry or repository path; check manually")
+            continue
+        fi
 
         cache_dir="$tags_dir/$REG_HOST/$REG_PATH"
+        case $cache_dir in
+            "$tags_dir/"*) ;;
+            *)
+                skip_lines+=("- \`$ref\` ($templates): invalid cache path; check manually")
+                continue
+                ;;
+        esac
         cache="$cache_dir/tags"
         mkdir -p "$cache_dir"
         if [[ ! -f "$cache.status" ]]; then

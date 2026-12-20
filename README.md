@@ -1,4 +1,4 @@
-# Forest templates
+# Forest Templates
 
 The one-click app catalog of [Forest](https://github.com/VersoBit/forest): apps such as n8n, Plausible, Ghost,
 Dify and Odoo, each a Docker Compose stack plus a small `template.yaml` describing its inputs and public services.
@@ -54,9 +54,6 @@ Apache 2.0. The apps themselves are under their own licenses. See [NOTICE](NOTIC
 
 ## Credits & Attribution
 
-Forest templates are maintained by **Rylea Stark** and **VersoBit**.
+The Forest template catalog is maintained by **Rylea Stark** and **VersoBit**.
 
-Forest templates is a derivative work of **Falak templates**
-(https://github.com/falak-sh/templates), originally created by **Othman Haba** and the Falak contributors, including
-**Abdurahman Ibrahem**, under the Apache License, Version 2.0. We thank Othman Haba and the Falak contributors for
-their past work.
+The Forest template catalog is a fork of [Falak Templates](https://github.com/falak-sh/templates), originally created by **Othman Haba** and the Falak contributors, including **Abdurahman Ibrahem**, under the Apache License, Version 2.0. We thank them for their past work.

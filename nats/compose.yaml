@@ -1,4 +1,4 @@
-# The client port (nats:4222) is not published: Falak's edge routes HTTP, so only apps that share a network with this
+# The client port (nats:4222) is not published: Forest's edge routes HTTP, so only apps that share a network with this
 # stack can reach it, with the token. NATS has no web UI; its monitoring page has no login, so it is published through
 # a basic-auth proxy (monitor). sync_interval: always flushes every write to disk, because a single server has no
 # replica to recover from; it costs throughput.

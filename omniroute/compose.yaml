@@ -18,8 +18,8 @@ services:
       ALLOW_API_KEY_REVEAL: "false"
       AUTH_COOKIE_SECURE: "true"
       BASE_URL: http://localhost:20128
-      NEXT_PUBLIC_BASE_URL: ${{ falak.url(omniroute) }}
-      OMNIROUTE_PUBLIC_BASE_URL: ${{ falak.url(omniroute) }}
+      NEXT_PUBLIC_BASE_URL: ${{ forest.url(omniroute) }}
+      OMNIROUTE_PUBLIC_BASE_URL: ${{ forest.url(omniroute) }}
       NEXT_TELEMETRY_DISABLED: "1"
     volumes:
       - omniroute-data:/app/data

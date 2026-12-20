@@ -15,7 +15,7 @@ services:
       UI_USERNAME: ${UI_USERNAME}
       UI_PASSWORD: ${UI_PASSWORD}
       STORE_MODEL_IN_DB: "True"
-      PROXY_BASE_URL: ${{ falak.url(litellm) }}
+      PROXY_BASE_URL: ${{ forest.url(litellm) }}
       LITELLM_MODE: PRODUCTION
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=4)"]

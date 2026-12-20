@@ -1,34 +1,34 @@
 #!/usr/bin/env bash
-# Check a template with Falak's own code, then boot it on Docker.
+# Check a template with Forest's own code, then boot it on Docker.
 #
-#   ./test <slug>... [--falak <version>|min] [--static] [--keep]
+#   ./test <slug>... [--forest <version>|min] [--static] [--keep]
 #
-#   --falak <v>   the Falak release to check against (default: latest; `min`: each template's min_falak)
-#   --static      only Falak's checks (rules + rendering): no image lookups, no boot
+#   --forest <v>  the Forest release to check against (default: latest; `min`: each template's min_forest)
+#   --static      only Forest's checks (rules + rendering): no image lookups, no boot
 #   --keep        leave the stack running after a boot (inspect it, then `docker compose -p tpl-<slug> down -v`)
 #
-# Needs Docker (with Compose v2) and jq. FALAK_CHECKER="php /path/to/control-plane/artisan" uses a local Falak
+# Needs Docker (with Compose v2) and jq. FOREST_CHECKER="php /path/to/control-plane/artisan" uses a local Forest
 # checkout instead of the control-plane image. TIMEOUT (seconds, default 900) bounds the wait for healthy services.
 set -euo pipefail
 
-IMAGE=ghcr.io/falak-sh/falak-control-plane
+IMAGE=ghcr.io/versobit/forest-control-plane
 CURL=curlimages/curl:8.11.1
 TIMEOUT=${TIMEOUT:-900}
-falak=latest static=0 keep=0 slugs=()
+forest=latest static=0 keep=0 slugs=()
 
 while (($#)); do
     case $1 in
-        --falak) falak=${2:?--falak needs a version}; shift 2 ;;
+        --forest) forest=${2:?--forest needs a version}; shift 2 ;;
         --static) static=1; shift ;;
         --keep) keep=1; shift ;;
-        -h | --help) sed -n '2,12p' "$0"; exit 0 ;;
+        -h | --help) sed -n '2,11p' "$0"; exit 0 ;;
         -*) echo "unknown option $1" >&2; exit 2 ;;
         *) slugs+=("${1%/}"); shift ;;
     esac
 done
 
 if ((${#slugs[@]} == 0)); then
-    echo "usage: ./test <slug>... [--falak <version>|min] [--static] [--keep]" >&2
+    echo "usage: ./test <slug>... [--forest <version>|min] [--static] [--keep]" >&2
     exit 2
 fi
 
@@ -40,15 +40,15 @@ fail() {
     failed+=("$slug")
 }
 
-# Falak's renderer: validation (import + catalog rules), the compose file as deployed, sample inputs, public services.
+# Forest's renderer: validation (import + catalog rules), the compose file as deployed, sample inputs, public services.
 render() {
     local dir=$1 out=$2 version=$3
-    if [[ -n ${FALAK_CHECKER:-} ]]; then
-        # shellcheck disable=SC2086 # FALAK_CHECKER is a command line
-        $FALAK_CHECKER templates:render "$PWD/$dir" --env-file="$out/.env" --public-file="$out/public.json" >"$out/compose.yaml"
+    if [[ -n ${FOREST_CHECKER:-} ]]; then
+        # shellcheck disable=SC2086 # FOREST_CHECKER is a command line
+        $FOREST_CHECKER templates:render "$PWD/$dir" --env-file="$out/.env" --public-file="$out/public.json" >"$out/compose.yaml"
     else
         chmod 0777 "$out" # the image runs as www-data
-        docker run --rm -e CACHE_STORE=array -e DB_DATABASE=:memory: -e SESSION_DRIVER=array -e FALAK_TEMPLATES_URL= \
+        docker run --rm -e CACHE_STORE=array -e DB_DATABASE=:memory: -e SESSION_DRIVER=array -e FOREST_TEMPLATES_URL= \
             -v "$PWD/$dir:/t:ro" -v "$out:/out" --entrypoint php "$IMAGE:$version" \
             artisan templates:render /t --env-file=/out/.env --public-file=/out/public.json >"$out/compose.yaml"
     fi
@@ -56,7 +56,7 @@ render() {
 
 inspected=' ' # images already checked (bash 3.2 has no associative arrays)
 
-# Every image pinned, and published for amd64 + arm64 (Falak servers are both).
+# Every image pinned, and published for amd64 + arm64 (Forest servers are both).
 images_ok() {
     local compose=$1 env=$2 image manifest platform ok=0
     while read -r image; do
@@ -111,11 +111,11 @@ for slug in "${slugs[@]}"; do
         continue
     fi
 
-    version=$falak
-    if [[ $falak == min ]]; then
-        min=$(sed -n 's/^min_falak: *//p' "$slug/template.yaml")
+    version=$forest
+    if [[ $forest == min ]]; then
+        min=$(sed -n 's/^min_forest: *//p' "$slug/template.yaml")
         if [[ -z $min ]]; then
-            echo "SKIP $slug: no min_falak"
+            echo "SKIP $slug: no min_forest"
             continue
         fi
         version=v$min
@@ -128,9 +128,9 @@ for slug in "${slugs[@]}"; do
         trap "docker compose -p '$project' -f '$out/compose.yaml' --env-file '$out/.env' down -v --remove-orphans >/dev/null 2>&1 || true; rm -rf '$out'" EXIT
     fi
 
-    echo "── $slug (Falak $version)"
+    echo "── $slug (Forest $version)"
     if ! render "$slug" "$out" "$version"; then
-        fail "Falak's checks"
+        fail "Forest's checks"
         continue
     fi
     if [[ $static == 0 ]]; then

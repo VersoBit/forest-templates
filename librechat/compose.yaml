@@ -13,8 +13,8 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: "3080"
-      DOMAIN_CLIENT: ${{ falak.url(librechat) }}
-      DOMAIN_SERVER: ${{ falak.url(librechat) }}
+      DOMAIN_CLIENT: ${{ forest.url(librechat) }}
+      DOMAIN_SERVER: ${{ forest.url(librechat) }}
       TRUST_PROXY: "1"
       NO_INDEX: "true"
       SCHEDULES_SINGLE_PROCESS: "true"

@@ -1,4 +1,4 @@
-# Every PR: each changed template is checked with Falak's own code (latest release and its min_falak) and booted.
+# Every PR: each changed template is checked with Forest's own code (latest release and its min_forest) and booted.
 name: test
 on:
   pull_request:
@@ -11,27 +11,54 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check template update script
+        run: ./scripts/check-template-updates.test.sh
 
       - name: Changed templates
         id: changed
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          slugs=$(git diff --name-only "origin/${GITHUB_BASE_REF}...HEAD" | cut -d/ -f1 | sort -u | while read -r d; do
-            if [ -f "$d/template.yaml" ]; then echo "$d"; fi
-          done | tr '\n' ' ')
-          echo "slugs=$slugs" >> "$GITHUB_OUTPUT"
-          echo "changed: ${slugs:-none}"
+          slugs=()
+          while IFS= read -r dir; do
+            if [[ $dir =~ ^[A-Za-z0-9._-]+$ && -f "$dir/template.yaml" ]]; then
+              slugs+=("$dir")
+            fi
+          done < <(git diff --name-only "origin/${BASE_REF}...HEAD" | cut -d/ -f1 | sort -u)
+          if ((${#slugs[@]})); then
+            {
+              echo "found=true"
+              echo "slugs=${slugs[*]}"
+            } >> "$GITHUB_OUTPUT"
+            echo "changed: ${slugs[*]}"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "changed: none"
+          fi
 
-      - name: Check and boot (latest Falak)
-        if: steps.changed.outputs.slugs != ''
-        run: ./test ${{ steps.changed.outputs.slugs }}
+      - name: Check and boot (latest Forest)
+        if: steps.changed.outputs.found == 'true'
+        env:
+          SLUGS: ${{ steps.changed.outputs.slugs }}
+        run: |
+          read -r -a slugs <<< "$SLUGS"
+          ./test "${slugs[@]}"
 
-      - name: Check against each template's min_falak
-        if: steps.changed.outputs.slugs != ''
-        run: ./test --static --falak min ${{ steps.changed.outputs.slugs }}
+      - name: Check against each template's min_forest
+        if: steps.changed.outputs.found == 'true'
+        env:
+          SLUGS: ${{ steps.changed.outputs.slugs }}
+        run: |
+          read -r -a slugs <<< "$SLUGS"
+          ./test --static --forest min "${slugs[@]}"
 
       - name: Check the whole catalog (no template changed)
-        if: steps.changed.outputs.slugs == ''
-        run: ./test --static $(git ls-files '*/template.yaml' | xargs -n1 dirname)
+        if: steps.changed.outputs.found == 'false'
+        run: |
+          mapfile -t dirs < <(git ls-files '*/template.yaml' | xargs -n1 dirname)
+          ./test --static "${dirs[@]}"

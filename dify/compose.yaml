@@ -42,16 +42,16 @@ services:
       INIT_PASSWORD: ${INIT_PASSWORD}
       DEPLOY_ENV: PRODUCTION
       CHECK_UPDATE_URL: ""
-      CONSOLE_API_URL: ${{ falak.url(nginx) }}
-      CONSOLE_WEB_URL: ${{ falak.url(nginx) }}
-      SERVICE_API_URL: ${{ falak.url(nginx) }}
-      APP_API_URL: ${{ falak.url(nginx) }}
-      APP_WEB_URL: ${{ falak.url(nginx) }}
-      FILES_URL: ${{ falak.url(nginx) }}
+      CONSOLE_API_URL: ${{ forest.url(nginx) }}
+      CONSOLE_WEB_URL: ${{ forest.url(nginx) }}
+      SERVICE_API_URL: ${{ forest.url(nginx) }}
+      APP_API_URL: ${{ forest.url(nginx) }}
+      APP_WEB_URL: ${{ forest.url(nginx) }}
+      FILES_URL: ${{ forest.url(nginx) }}
       INTERNAL_FILES_URL: http://api:5001
-      TRIGGER_URL: ${{ falak.url(nginx) }}
-      ENDPOINT_URL_TEMPLATE: ${{ falak.url(nginx) }}/e/{hook_id}
-      CONSOLE_CORS_ALLOW_ORIGINS: ${{ falak.url(nginx) }}
+      TRIGGER_URL: ${{ forest.url(nginx) }}
+      ENDPOINT_URL_TEMPLATE: ${{ forest.url(nginx) }}/e/{hook_id}
+      CONSOLE_CORS_ALLOW_ORIGINS: ${{ forest.url(nginx) }}
       WEB_API_CORS_ALLOW_ORIGINS: "*"
       MIGRATION_ENABLED: "true"
       ALLOW_REGISTER: "false"
@@ -138,8 +138,8 @@ services:
     image: langgenius/dify-web:1.17.1
     restart: unless-stopped
     environment:
-      CONSOLE_API_URL: ${{ falak.url(nginx) }}
-      APP_API_URL: ${{ falak.url(nginx) }}
+      CONSOLE_API_URL: ${{ forest.url(nginx) }}
+      APP_API_URL: ${{ forest.url(nginx) }}
       SERVER_CONSOLE_API_URL: http://api:5001
       MARKETPLACE_API_URL: https://marketplace.dify.ai
       MARKETPLACE_URL: https://marketplace.dify.ai
@@ -204,7 +204,7 @@ services:
     restart: unless-stopped
     labels:
       # User code runs here: keep it off the environment network, where the environment's databases answer.
-      falak.environment_network: none
+      forest.environment_network: none
     environment:
       API_KEY: ${SANDBOX_API_KEY}
       GIN_MODE: release

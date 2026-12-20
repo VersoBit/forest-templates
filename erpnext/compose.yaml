@@ -1,5 +1,5 @@
 # Mirrors frappe/frappe_docker pwd.yml (ERPNext v16.51.1, MariaDB 11.8). Its one-shot jobs (configurator,
-# create-site) run their step and then stay up idle with a healthcheck on a marker: Falak deploys with
+# create-site) run their step and then stay up idle with a healthcheck on a marker: Forest deploys with
 # `docker compose up --wait`, keeps every service restarting unless stopped, and reports an exited container as down.
 # The first start creates the site (3 to 5 minutes); later starts migrate it, so a newer image upgrades it, and set
 # Administrator's password from ADMIN_PASSWORD. An install cut short is dropped and run again on the next start.
@@ -39,9 +39,9 @@ services:
       - |
         rm -f /tmp/site-ready
         set -e
-        # .falak-installed is written only once new-site has returned: a site without it is a cut-short install
+        # .forest-installed is written only once new-site has returned: a site without it is a cut-short install
         # (stopped or crashed mid-way), dropped and installed again instead of migrated half-made.
-        if [ -f sites/frontend/.falak-installed ]; then
+        if [ -f sites/frontend/.forest-installed ]; then
           bench --site frontend migrate
           # ADMIN_PASSWORD is applied on every start, so changing the variable changes Administrator's password.
           bench --site frontend set-admin-password "$$ADMIN_PASSWORD"
@@ -50,7 +50,7 @@ services:
             bench drop-site frontend --force --no-backup --db-root-username root --db-root-password "$$DB_ROOT_PASSWORD" || rm -rf sites/frontend
           fi
           bench new-site --mariadb-user-host-login-scope='%' --admin-password="$$ADMIN_PASSWORD" --db-root-username=root --db-root-password="$$DB_ROOT_PASSWORD" --install-app erpnext --set-default frontend
-          touch sites/frontend/.falak-installed
+          touch sites/frontend/.forest-installed
         fi
         bench --site frontend set-config host_name "$$HOST_NAME"
         touch /tmp/site-ready
@@ -67,7 +67,7 @@ services:
     environment:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
       DB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
-      HOST_NAME: ${{ falak.url(frontend) }}
+      HOST_NAME: ${{ forest.url(frontend) }}
     volumes:
       - erpnext-sites:/home/frappe/frappe-bench/sites
       - erpnext-logs:/home/frappe/frappe-bench/logs

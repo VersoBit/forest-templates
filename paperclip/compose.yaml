@@ -61,7 +61,7 @@ services:
             session: pgTable("session", { id: text("id").primaryKey(), expiresAt: ts("expires_at").notNull(), token: text("token").notNull(),
               createdAt: ts("created_at").notNull(), updatedAt: ts("updated_at").notNull(), ipAddress: text("ip_address"),
               userAgent: text("user_agent"), userId: text("user_id").notNull() }),
-            account: pgTable("account", { id: text("id").primaryKey(), issuer: text("issuer").notNull(), accountId: text("account_id").notNull(),
+            account: pgTable("account", { id: text("id").primaryKey(), issuer: text("issuer"), accountId: text("account_id").notNull(),
               providerId: text("provider_id").notNull(), userId: text("user_id").notNull(), accessToken: text("access_token"),
               refreshToken: text("refresh_token"), idToken: text("id_token"), accessTokenExpiresAt: ts("access_token_expires_at"),
               refreshTokenExpiresAt: ts("refresh_token_expires_at"), scope: text("scope"), password: text("password"),

@@ -1,6 +1,6 @@
 name: Ollama + Open WebUI
 slug: ollama
-version: 1.0.0
+version: 1.0.1
 description: Run open LLMs (Llama, Qwen, Mistral…) on your server with a ChatGPT-style interface.
 category: ai
 icon: ollama

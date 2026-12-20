@@ -2,7 +2,7 @@
 # create the admin account.
 services:
   appsmith:
-    image: appsmith/appsmith-ce:v2.4.2
+    image: appsmith/appsmith-ce:v2.8.3
     restart: unless-stopped
     expose: ["80"]
     environment:

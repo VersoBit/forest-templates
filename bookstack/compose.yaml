@@ -1,7 +1,7 @@
 # Sign in with admin@admin.com / password after the first deploy and change both right away.
 services:
   bookstack:
-    image: linuxserver/bookstack:26.09.20260929
+    image: linuxserver/bookstack:26.12.20261215
     restart: unless-stopped
     expose: ["80"]
     depends_on:
@@ -28,7 +28,7 @@ services:
       start_period: 60s
 
   db:
-    image: mariadb:11.8.9
+    image: mariadb:11.8.10
     restart: unless-stopped
     environment:
       MARIADB_DATABASE: bookstack

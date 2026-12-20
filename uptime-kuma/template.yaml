@@ -1,6 +1,6 @@
 name: Uptime Kuma
 slug: uptime-kuma
-version: 1.0.0
+version: 1.0.1
 description: Self-hosted uptime monitoring with status pages and 90+ notification channels.
 category: monitoring
 icon: uptimekuma

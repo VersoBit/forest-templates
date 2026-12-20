@@ -3,7 +3,7 @@
 # settings.yml and limiter.toml are written on every start; the rest comes from SEARXNG_* variables.
 services:
   searxng:
-    image: searxng/searxng:2026.10.16-8252c0bf6
+    image: searxng/searxng:2026.12.19-d32e8c0b9
     restart: unless-stopped
     entrypoint: ["/bin/sh", "-c"]
     command:
@@ -33,7 +33,7 @@ services:
       start_period: 20s
 
   valkey:
-    image: valkey/valkey:9.0.6-alpine3.24
+    image: valkey/valkey:9.2.1-alpine3.24
     restart: unless-stopped
     command: ["valkey-server", "--save", "30", "1", "--loglevel", "warning"]
     volumes:

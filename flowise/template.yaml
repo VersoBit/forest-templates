@@ -1,6 +1,6 @@
 name: Flowise
 slug: flowise
-version: 1.0.0
+version: 1.0.1
 description: Drag-and-drop builder for LLM apps, AI agents and RAG chatbots, served as APIs and embeddable chat.
 category: ai
 icon: ./icon.svg

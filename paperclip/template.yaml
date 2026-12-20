@@ -1,6 +1,6 @@
 name: Paperclip
 slug: paperclip
-version: 1.0.0
+version: 1.0.1
 description: Run a company of AI agents with org charts, goals, budgets and approvals, from one dashboard.
 category: ai
 icon: paperclip

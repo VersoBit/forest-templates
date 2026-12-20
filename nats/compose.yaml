@@ -4,7 +4,7 @@
 # replica to recover from; it costs throughput.
 services:
   nats:
-    image: nats:2.15.2-alpine
+    image: nats:2.15.4-alpine
     restart: unless-stopped
     expose: ["4222", "8222"]
     environment:
@@ -31,7 +31,7 @@ services:
       start_period: 10s
 
   monitor:
-    image: caddy:2.11.4-alpine
+    image: caddy:2.11.9-alpine
     restart: unless-stopped
     expose: ["8080"]
     depends_on:

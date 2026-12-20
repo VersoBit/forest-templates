@@ -1,11 +1,11 @@
-# Mirrors frappe/frappe_docker pwd.yml (ERPNext v16.51.1, MariaDB 11.8). Its one-shot jobs (configurator,
+# Mirrors frappe/frappe_docker pwd.yml (ERPNext v16.64.0, MariaDB 11.8). Its one-shot jobs (configurator,
 # create-site) run their step and then stay up idle with a healthcheck on a marker: Forest deploys with
 # `docker compose up --wait`, keeps every service restarting unless stopped, and reports an exited container as down.
 # The first start creates the site (3 to 5 minutes); later starts migrate it, so a newer image upgrades it, and set
 # Administrator's password from ADMIN_PASSWORD. An install cut short is dropped and run again on the next start.
 services:
   configurator:
-    image: frappe/erpnext:v16.51.1
+    image: frappe/erpnext:v16.64.0
     restart: unless-stopped
     entrypoint: ["bash", "-c"]
     command:
@@ -19,6 +19,8 @@ services:
         bench set-config -g redis_queue redis://redis-queue:6379
         bench set-config -g redis_socketio redis://redis-queue:6379
         bench set-config -gp socketio_port 9000
+        bench set-config -g webserver_host backend
+        bench set-config -gp webserver_port 8000
         touch /tmp/configured
         exec sleep infinity
     volumes:
@@ -32,7 +34,7 @@ services:
       start_period: 30s
 
   create-site:
-    image: frappe/erpnext:v16.51.1
+    image: frappe/erpnext:v16.64.0
     restart: unless-stopped
     entrypoint: ["bash", "-c"]
     command:
@@ -79,7 +81,7 @@ services:
       start_period: 600s
 
   backend:
-    image: frappe/erpnext:v16.51.1
+    image: frappe/erpnext:v16.64.0
     restart: unless-stopped
     depends_on:
       configurator:
@@ -97,7 +99,7 @@ services:
       start_period: 60s
 
   frontend:
-    image: frappe/erpnext:v16.51.1
+    image: frappe/erpnext:v16.64.0
     restart: unless-stopped
     command: ["nginx-entrypoint.sh"]
     expose: ["8080"]
@@ -128,7 +130,7 @@ services:
       start_period: 30s
 
   websocket:
-    image: frappe/erpnext:v16.51.1
+    image: frappe/erpnext:v16.64.0
     restart: unless-stopped
     command: ["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]
     depends_on:
@@ -148,7 +150,7 @@ services:
       start_period: 30s
 
   queue-short:
-    image: frappe/erpnext:v16.51.1
+    image: frappe/erpnext:v16.64.0
     restart: unless-stopped
     command: ["bench", "worker", "--queue", "short,default"]
     depends_on:
@@ -168,7 +170,7 @@ services:
       start_period: 30s
 
   queue-long:
-    image: frappe/erpnext:v16.51.1
+    image: frappe/erpnext:v16.64.0
     restart: unless-stopped
     command: ["bench", "worker", "--queue", "long,default,short"]
     depends_on:
@@ -188,7 +190,7 @@ services:
       start_period: 30s
 
   scheduler:
-    image: frappe/erpnext:v16.51.1
+    image: frappe/erpnext:v16.64.0
     restart: unless-stopped
     command: ["bench", "schedule"]
     depends_on:
@@ -205,7 +207,7 @@ services:
       start_period: 30s
 
   db:
-    image: mariadb:11.8.9
+    image: mariadb:11.8.10
     restart: unless-stopped
     command:
       - --character-set-server=utf8mb4
@@ -223,7 +225,7 @@ services:
       start_period: 30s
 
   redis-cache:
-    image: redis:8.8.3-alpine
+    image: redis:8.12.2-alpine
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -232,7 +234,7 @@ services:
       retries: 10
 
   redis-queue:
-    image: redis:8.8.3-alpine
+    image: redis:8.12.2-alpine
     restart: unless-stopped
     volumes:
       - erpnext-redis-queue:/data

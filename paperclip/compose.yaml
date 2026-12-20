@@ -4,7 +4,7 @@
 # idle. Every start re-checks; a password changed in Paperclip is left alone.
 services:
   paperclip:
-    image: ghcr.io/paperclipai/paperclip:2026.1012.0
+    image: ghcr.io/paperclipai/paperclip:2026.1214.0
     restart: unless-stopped
     expose: ["3100"]
     pids_limit: 2048
@@ -35,7 +35,7 @@ services:
       start_period: 120s
 
   setup:
-    image: ghcr.io/paperclipai/paperclip:2026.1012.0
+    image: ghcr.io/paperclipai/paperclip:2026.1214.0
     restart: unless-stopped
     working_dir: /app/server
     entrypoint: ["/bin/sh", "-c"]
@@ -100,7 +100,7 @@ services:
       start_period: 300s
 
   db:
-    image: postgres:17.11-alpine
+    image: postgres:17.12-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: paperclip

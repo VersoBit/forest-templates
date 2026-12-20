@@ -1,7 +1,7 @@
-# Mirrors plausible/community-edition v3.2.1 (ClickHouse 24.12 and PostgreSQL 16 are the versions it is tested with).
+# Mirrors plausible/community-edition v3.2.2 (ClickHouse 24.12 and PostgreSQL 16 are the versions it is tested with).
 services:
   plausible:
-    image: ghcr.io/plausible/community-edition:v3.2.1
+    image: ghcr.io/plausible/community-edition:v3.2.2
     restart: unless-stopped
     command: sh -c "/entrypoint.sh db createdb && /entrypoint.sh db migrate && /entrypoint.sh run"
     expose: ["8000"]
@@ -32,7 +32,7 @@ services:
       start_period: 90s
 
   plausible_db:
-    image: postgres:16.15-alpine
+    image: postgres:16.16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}

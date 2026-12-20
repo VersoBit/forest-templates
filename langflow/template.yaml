@@ -1,6 +1,6 @@
 name: Langflow
 slug: langflow
-version: 1.0.0
+version: 1.0.1
 description: Visual builder for AI agents and RAG pipelines, served as APIs.
 category: ai
 icon: langflow

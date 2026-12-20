@@ -1,6 +1,6 @@
 name: Meilisearch
 slug: meilisearch
-version: 1.0.0
+version: 1.0.1
 description: Lightning-fast, typo-tolerant search engine with a REST API and hybrid (AI) search.
 category: databases
 icon: meilisearch

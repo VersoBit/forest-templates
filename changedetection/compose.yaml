@@ -1,7 +1,7 @@
 # Set a password right away under Settings → General → Password (the app is open until you do).
 services:
   changedetection:
-    image: ghcr.io/dgtlmoon/changedetection.io:0.60.8
+    image: ghcr.io/dgtlmoon/changedetection.io:0.71.4
     restart: unless-stopped
     expose: ["5000"]
     environment:

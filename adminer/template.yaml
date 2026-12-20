@@ -1,6 +1,6 @@
 name: Adminer
 slug: adminer
-version: 1.0.1
+version: 1.0.2
 description: Database manager in one page for PostgreSQL, MySQL, MariaDB, SQLite and more.
 category: databases
 icon: adminer

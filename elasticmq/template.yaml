@@ -1,6 +1,6 @@
 name: ElasticMQ
 slug: elasticmq
-version: 1.0.0
+version: 1.0.1
 description: SQS-compatible queue with a web console. Survives restarts; a hard crash can lose the newest messages.
 category: databases
 icon: ./icon.svg

@@ -3,7 +3,7 @@
 # compose policy doesn't allow it. Fetching links works without it; sites that need a headless browser may not.
 services:
   anythingllm:
-    image: mintplexlabs/anythingllm:1.18.0
+    image: mintplexlabs/anythingllm:1.21.0
     restart: unless-stopped
     entrypoint: ["/bin/bash", "-c"]
     command:

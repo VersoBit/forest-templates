@@ -1,6 +1,6 @@
 name: OmniRoute
 slug: omniroute
-version: 1.0.0
+version: 1.0.1
 description: AI gateway with a dashboard — one OpenAI-compatible endpoint with routing and fallback across many providers.
 category: ai
 icon: ./icon.svg

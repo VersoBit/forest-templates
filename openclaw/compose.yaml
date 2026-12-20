@@ -6,7 +6,7 @@
 # `openclaw config set …`). Add a custom domain later? Also add it to gateway.controlUi.allowedOrigins.
 services:
   openclaw:
-    image: ghcr.io/openclaw/openclaw:2026.10.4
+    image: ghcr.io/openclaw/openclaw:2026.12.16
     restart: unless-stopped
     init: true
     command:

@@ -1,7 +1,7 @@
 # Wiki.js 3 creates the administrator from these inputs on the first start with an empty database.
 services:
   wiki:
-    image: requarks/wiki:3.11.0
+    image: ghcr.io/requarks/wiki:3.11.0
     restart: unless-stopped
     expose: ["3000"]
     depends_on:

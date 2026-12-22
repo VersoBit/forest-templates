@@ -1,28 +1,51 @@
-# RedisInsight has no login of its own, so it is published only through a basic-auth proxy (insight).
+# Redis 8 provides JSON, search, time series and probabilistic structures natively, and the separate
+# RedisInsight GUI is published only through a basic-auth proxy (insight).
 # Redis itself (redis:6379) is reachable from the services of this stack.
 services:
   redis:
-    image: redis/redis-stack:7.4.0-v8
+    image: redis:8.12.2-alpine
     restart: unless-stopped
-    expose: ["6379", "8001"]
+    expose: ["6379"]
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes"]
     environment:
-      REDIS_ARGS: --requirepass ${REDIS_PASSWORD} --appendonly yes
-      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDISCLI_AUTH: "${REDIS_PASSWORD}"
     volumes:
       - redis-data:/data
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 10
       start_period: 20s
+
+  redisinsight:
+    image: redis/redisinsight:3.12.0
+    restart: unless-stopped
+    expose: ["5540"]
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      RI_ACCEPT_TERMS_AND_CONDITIONS: "true"
+      RI_REDIS_HOST: redis
+      RI_REDIS_PORT: "6379"
+      RI_REDIS_PASSWORD: "${REDIS_PASSWORD}"
+      RI_REDIS_ALIAS: Redis
+    volumes:
+      - redisinsight-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5540/api/health/"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
 
   insight:
     image: caddy:2.11.9-alpine
     restart: unless-stopped
     expose: ["8080"]
     depends_on:
-      redis:
+      redisinsight:
         condition: service_healthy
     environment:
       INSIGHT_PASSWORD: ${INSIGHT_PASSWORD}
@@ -31,7 +54,7 @@ services:
       - -c
       - |
         export INSIGHT_HASH="$$(caddy hash-password --plaintext "$$INSIGHT_PASSWORD")"
-        printf ':8080 {\n\tbasic_auth {\n\t\tadmin {$$INSIGHT_HASH}\n\t}\n\treverse_proxy redis:8001\n}\n' > /etc/caddy/Caddyfile
+        printf ':8080 {\n\tbasic_auth {\n\t\tadmin {$$INSIGHT_HASH}\n\t}\n\treverse_proxy redisinsight:5540\n}\n' > /etc/caddy/Caddyfile
         exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:2019/config/ || exit 1"]
@@ -42,3 +65,4 @@ services:
 
 volumes:
   redis-data:
+  redisinsight-data:

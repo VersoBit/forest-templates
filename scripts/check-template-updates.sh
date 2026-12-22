@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Read-only report of newer registry tags for images pinned in */compose.yaml.
+# Read-only report of newer registry tags and `latest` digests for images pinned in */compose.yaml.
 # Uses curl, jq and git only; it never renders, boots, or modifies templates.
 set -euo pipefail
 
@@ -49,7 +49,7 @@ parse_image_ref() {
 # TAG_VARIANT keeps meaningful suffixes (such as -alpine, -php8.3-apache or -v8) but normalizes
 # build dates, timestamps and commit hashes so tags of the same variant compare as one family.
 split_tag() {
-    local tag=$1 full version rest match first dots
+    local tag=$1 full version rest match first dots build_date
     if [[ $tag =~ ^[^0-9]*([0-9]{4}-[0-9]{2}-[0-9]{2}) ]]; then
         version=${BASH_REMATCH[1]}
         rest=${tag/"$version"/}
@@ -59,6 +59,11 @@ split_tag() {
         version=${full#[vV]}
         rest=${tag/"$full"/}
         TAG_VERSION=$version
+        if [[ $TAG_VERSION =~ ^([0-9]+\.[0-9]+)\.(20[0-9]{2}[01][0-9][0-3][0-9])$ ]]; then
+            TAG_VERSION=${BASH_REMATCH[1]}
+            build_date=${BASH_REMATCH[2]}
+            rest=".${build_date}${rest}"
+        fi
     else
         return 1
     fi
@@ -262,6 +267,63 @@ fetch_tags() {
     done
 }
 
+# fetch_latest_digest HOST REPO OUTFILE
+# Writes the digest of the repository's `latest` manifest to OUTFILE. Returns 0 on success,
+# 2 on network error, 4 when the registry denies/needs authentication, 5 on other HTTP errors.
+# Sets FETCH_ERROR on failure.
+fetch_latest_digest() {
+    local host=$1 repo=$2 outfile=$3
+    local url="https://${host}/v2/${repo}/manifests/latest"
+    local token="" tried_auth=0 status digest
+    local accept="application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json"
+    local headers="$TMP/headers" err="$TMP/curl.err"
+    : > "$outfile"
+    while :; do
+        if [[ -n $token ]]; then
+            status=$(curl -I -sS --proto '=https' --max-time 30 -D "$headers" -o /dev/null -w '%{http_code}' \
+                -H "Accept: $accept" -H "Authorization: Bearer $token" "$url" 2>"$err") || status=000
+        else
+            status=$(curl -I -sS --proto '=https' --max-time 30 -D "$headers" -o /dev/null -w '%{http_code}' \
+                -H "Accept: $accept" "$url" 2>"$err") || status=000
+        fi
+        if [[ $status == 401 && -z $token && $tried_auth == 0 ]]; then
+            tried_auth=1
+            token=$(auth_token "$headers") || token=""
+            if [[ -n $token ]]; then
+                continue
+            fi
+            FETCH_ERROR="registry requires authentication"
+            return 4
+        fi
+        if [[ $status != 200 ]]; then
+            case $status in
+                000)
+                    FETCH_ERROR="network error: $(tr '\n' ' ' < "$err")"
+                    return 2
+                    ;;
+                401|403)
+                    FETCH_ERROR="registry denied access (HTTP $status); credentials may be required"
+                    return 4
+                    ;;
+                *)
+                    FETCH_ERROR="registry returned HTTP $status"
+                    return 5
+                    ;;
+            esac
+        fi
+        digest=$(awk 'tolower($1) == "docker-content-digest:" { sub(/^[^:]*:[[:space:]]*/, ""); print; exit }' "$headers")
+        digest=${digest%$'\r'}
+        digest=${digest#"${digest%%[![:space:]]*}"}
+        digest=${digest%"${digest##*[![:space:]]}"}
+        if [[ ! $digest =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            FETCH_ERROR="missing or invalid docker-content-digest header"
+            return 5
+        fi
+        printf '%s\n' "$digest" > "$outfile"
+        return 0
+    done
+}
+
 collect_images() {
     local file
     : > "$TMP/images.tsv"
@@ -331,7 +393,7 @@ main() {
     collect_images
 
     local refs=() ref templates result kind a b c d line
-    local cache_dir cache state detail status
+    local cache_dir cache state detail status latest_digest
     local update_lines=() current_lines=() skip_lines=()
     while IFS= read -r ref; do
         refs+=("$ref")
@@ -351,10 +413,51 @@ main() {
         fi
         parse_image_ref "$ref"
         if [[ -z $IMG_TAG ]]; then
-            if [[ -n $IMG_DIGEST ]]; then
-                skip_lines+=("- \`$ref\` ($templates): digest-pinned with no tag; cannot compare tags")
-            else
+            if [[ -z $IMG_DIGEST ]]; then
                 skip_lines+=("- \`$ref\` ($templates): no tag pin; check manually")
+                continue
+            fi
+            if ! valid_registry_target "$REG_HOST" "$REG_PATH"; then
+                skip_lines+=("- \`$ref\` ($templates): invalid registry or repository path; check manually")
+                continue
+            fi
+            cache_dir="$tags_dir/$REG_HOST/$REG_PATH"
+            case $cache_dir in
+                "$tags_dir/"*) ;;
+                *)
+                    skip_lines+=("- \`$ref\` ($templates): invalid cache path; check manually")
+                    continue
+                    ;;
+            esac
+            mkdir -p "$cache_dir"
+            cache="$cache_dir/latest.digest"
+            if [[ ! -f "$cache.status" ]]; then
+                printf 'Querying %s/%s...\n' "$REG_HOST" "$REG_PATH" >&2
+                if fetch_latest_digest "$REG_HOST" "$REG_PATH" "$cache"; then
+                    status=0
+                else
+                    status=$?
+                fi
+                if [[ $status == 0 ]]; then
+                    echo ok > "$cache.status"
+                else
+                    printf '%s|%s\n' "$status" "$FETCH_ERROR" > "$cache.status"
+                fi
+            fi
+            IFS='|' read -r state detail < "$cache.status"
+            if [[ $state != ok ]]; then
+                case $state in
+                    2) skip_lines+=("- \`$ref\` ($templates): registry \`$REG_HOST\` unavailable: $detail") ;;
+                    4) skip_lines+=("- \`$ref\` ($templates): unsupported or unauthorized registry \`$REG_HOST\`: $detail") ;;
+                    *) skip_lines+=("- \`$ref\` ($templates): registry \`$REG_HOST\` check failed: $detail") ;;
+                esac
+                continue
+            fi
+            latest_digest=$(<"$cache")
+            if [[ $latest_digest == "$IMG_DIGEST" ]]; then
+                current_lines+=("- \`$ref\` ($templates): up to date (matches \`latest\` digest)")
+            else
+                update_lines+=("- \`$ref\` ($templates): update digest \`$IMG_DIGEST\` → \`$latest_digest\` (from \`latest\`)")
             fi
             continue
         fi

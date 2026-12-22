@@ -87,6 +87,8 @@ check "leading v tag" "1.31.3|1||1.31.3" "$(tag_parts v1.31.3)"
 check "odoo build date suffix" "19.0|19|-<date>|19.0.20260926" "$(tag_parts 19.0-20260926)"
 check "searxng commit suffix" "2026.10.16|2026|-<hash>|2026.10.16" "$(tag_parts 2026.10.16-8252c0bf6)"
 check "minio RELEASE timestamp" "2026.08.04|2026|RELEASE.<time>|2026.08.04" "$(tag_parts RELEASE.2026-08-04T00-00-00Z)"
+check "LSIO date third component splits to variant" "26.12|26|.<date>|26.12.20261215" "$(tag_parts 26.12.20261215)"
+check "ordinary three component version stays intact" "26.12.1|26||26.12.1" "$(tag_parts 26.12.1)"
 
 if tag_parts latest >/dev/null; then
     check "non-version tag rejected" "failure" "accepted"
@@ -130,6 +132,12 @@ compare_case "Hermes keeps calendar tags out of ordinary versions" "v0.22.2" \
 compare_case "calendar family ignores ordinary versions" "2026.10.4" \
     "update|2026.12.16|2026.12.16|2026|2026" \
     2026.10.4 2026.12.16 9999.0.0
+compare_case "LSIO patch ignores date build tags" "26.12.1" \
+    "update|26.12.2|26.12.2|26|26" \
+    26.12.1 26.12.20261215 26.12.2
+compare_case "LSIO date build tag updates within date family" "26.12.20261208" \
+    "update|26.12.20261215|26.12.20261215|26|26" \
+    26.12.20261208 26.12.20261215 26.12.1
 compare_case "code-server ignores Fedora numeric alias" "4.139.1" \
     "update|4.151.0|4.151.0|4|4" \
     4.139.1 4.151.0 4.151 39 1.621 4.151.0-39
@@ -196,7 +204,7 @@ while (($#)); do
         -o) body=$2; shift 2 ;;
         -w) want_status=1; shift 2 ;;
         --max-time | --proto | -H | --data-urlencode) shift 2 ;;
-        -fsS | -G | -sS) shift ;;
+        -fsS | -G | -sS | -I) shift ;;
         http*) url=$1; shift ;;
         *) shift ;;
     esac
@@ -222,7 +230,9 @@ if [[ -n ${FAKE_CURL_TOKEN_URL:-} && $url == "$FAKE_CURL_TOKEN_URL" ]]; then
     exit 0
 fi
 cp "$FAKE_CURL_DIR/headers.$count" "$hdr"
-cp "$FAKE_CURL_DIR/body.$count" "$body"
+if [[ $body != /dev/null ]]; then
+    cp "$FAKE_CURL_DIR/body.$count" "$body"
+fi
 status=${FAKE_CURL_STATUS:-200}
 if [[ -f $FAKE_CURL_DIR/status.$count ]]; then
     status=$(cat "$FAKE_CURL_DIR/status.$count")
@@ -245,6 +255,28 @@ run_fake_fetch() {
     export FAKE_CURL_LOG="$work/calls" FAKE_CURL_COUNT="$work/count" FAKE_CURL_DIR="$fixtures"
     export FAKE_CURL_STATUS="$status" FAKE_CURL_TOKEN_URL="$token_url"
     if fetch_tags registry-1.docker.io library/postgres "$work/tags" >/dev/null 2>&1; then
+        FAKE_RC=0
+    else
+        FAKE_RC=$?
+    fi
+    FAKE_ERR=$FETCH_ERROR
+    FAKE_WORK=$work
+    PATH=$old_path
+    TMP=$old_tmp
+}
+
+run_fake_digest_fetch() {
+    local fixtures=$1 status=$2 token_url=${3:-}
+    local work old_path old_tmp
+    work=$(mktemp -d)
+    old_path=$PATH
+    old_tmp=$TMP
+    PATH="$fakebin:$PATH"
+    TMP=$work
+    FETCH_ERROR=""
+    export FAKE_CURL_LOG="$work/calls" FAKE_CURL_COUNT="$work/count" FAKE_CURL_DIR="$fixtures"
+    export FAKE_CURL_STATUS="$status" FAKE_CURL_TOKEN_URL="$token_url"
+    if fetch_latest_digest registry-1.docker.io library/postgres "$work/latest.digest" >/dev/null 2>&1; then
         FAKE_RC=0
     else
         FAKE_RC=$?
@@ -302,6 +334,69 @@ check "HTTPS token realm requests token then retries registry" "3" "$(wc -l < "$
 check "HTTPS token request uses challenge realm" "https://auth.example/token" "$(sed -n '2p' "$FAKE_WORK/calls")"
 check "retry stays on original registry host" "https://registry-1.docker.io/v2/library/postgres/tags/list?n=1000" \
     "$(sed -n '3p' "$FAKE_WORK/calls")"
+rm -rf "$fixture" "$FAKE_WORK"
+
+DIGEST_A="sha256:f7ee194addd607bf831d2af0f0a34463dd4225e426cf35199ef0b12a803398e9"
+DIGEST_B="sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+fixture=$(mktemp -d)
+printf 'HTTP/1.1 200 OK\r\nDocker-Content-Digest: %s\r\n\r\n' "$DIGEST_A" > "$fixture/headers.1"
+: > "$fixture/body.1"
+run_fake_digest_fetch "$fixture" 200
+check "digest fetch matching returns ok" "0" "$FAKE_RC"
+check "digest fetch matching writes digest" "$DIGEST_A" "$(cat "$FAKE_WORK/latest.digest")"
+check "digest fetch uses manifests latest" \
+    "https://registry-1.docker.io/v2/library/postgres/manifests/latest" "$(sed -n '1p' "$FAKE_WORK/calls")"
+rm -rf "$fixture" "$FAKE_WORK"
+
+fixture=$(mktemp -d)
+printf 'HTTP/1.1 200 OK\r\nDocker-Content-Digest: %s\r\n\r\n' "$DIGEST_B" > "$fixture/headers.1"
+: > "$fixture/body.1"
+run_fake_digest_fetch "$fixture" 200
+check "digest fetch newer returns ok" "0" "$FAKE_RC"
+check "digest fetch newer writes new digest" "$DIGEST_B" "$(cat "$FAKE_WORK/latest.digest")"
+rm -rf "$fixture" "$FAKE_WORK"
+
+fixture=$(mktemp -d)
+printf 'HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Bearer realm="https://auth.example/token",service="x",scope="y"\r\n' > "$fixture/headers.1"
+: > "$fixture/body.1"
+printf '401' > "$fixture/status.1"
+printf 'HTTP/1.1 200 OK\r\nDocker-Content-Digest: %s\r\n' "$DIGEST_A" > "$fixture/headers.3"
+: > "$fixture/body.3"
+printf '200' > "$fixture/status.3"
+printf '{"token":"abc"}\n' > "$fixture/token_body"
+run_fake_digest_fetch "$fixture" 401 "https://auth.example/token"
+check "digest auth succeeds over HTTPS token realm" "0" "$FAKE_RC"
+check "digest auth requests token then retries" "3" "$(wc -l < "$FAKE_WORK/calls" | tr -d ' ')"
+check "digest token request uses challenge realm" "https://auth.example/token" "$(sed -n '2p' "$FAKE_WORK/calls")"
+check "digest retry stays on original registry host" \
+    "https://registry-1.docker.io/v2/library/postgres/manifests/latest" "$(sed -n '3p' "$FAKE_WORK/calls")"
+check "digest auth writes digest after retry" "$DIGEST_A" "$(cat "$FAKE_WORK/latest.digest")"
+rm -rf "$fixture" "$FAKE_WORK"
+
+fixture=$(mktemp -d)
+printf 'HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Bearer realm="http://auth.example/token",service="x"\r\n' > "$fixture/headers.1"
+: > "$fixture/body.1"
+printf '401' > "$fixture/status.1"
+run_fake_digest_fetch "$fixture" 401
+check "digest non-HTTPS token realm rejected" "4" "$FAKE_RC"
+check "digest non-HTTPS token realm does not fetch token" "1" "$(wc -l < "$FAKE_WORK/calls" | tr -d ' ')"
+rm -rf "$fixture" "$FAKE_WORK"
+
+fixture=$(mktemp -d)
+printf 'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n' > "$fixture/headers.1"
+: > "$fixture/body.1"
+run_fake_digest_fetch "$fixture" 200
+check "digest missing header rejected" "5" "$FAKE_RC"
+check "digest missing header reports error" "yes" \
+    "$([[ $FAKE_ERR == *"missing or invalid docker-content-digest"* ]] && echo yes || echo no)"
+rm -rf "$fixture" "$FAKE_WORK"
+
+fixture=$(mktemp -d)
+printf 'HTTP/1.1 200 OK\r\nDocker-Content-Digest: not-a-digest\r\n' > "$fixture/headers.1"
+: > "$fixture/body.1"
+run_fake_digest_fetch "$fixture" 200
+check "digest invalid header rejected" "5" "$FAKE_RC"
 rm -rf "$fixture" "$FAKE_WORK" "$fakebin"
 
 if (( failures > 0 )); then

@@ -1,6 +1,6 @@
 name: NocoDB
 slug: nocodb
-version: 1.0.0
+version: 1.0.1
 description: Open-source Airtable alternative — spreadsheets, forms and APIs on top of your data.
 category: databases
 icon: ./icon.svg

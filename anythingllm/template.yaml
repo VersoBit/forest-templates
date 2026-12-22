@@ -1,6 +1,6 @@
 name: AnythingLLM
 slug: anythingllm
-version: 1.0.0
+version: 1.0.1
 description: All-in-one AI workspace — chat with your documents, run agents and use any LLM provider, with built-in RAG.
 category: ai
 icon: ./icon.svg

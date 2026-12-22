@@ -1,0 +1,26 @@
+# Read-only weekly report of newer tags for every image pinned in */compose.yaml.
+# Run locally with scripts/check-template-updates.sh.
+name: check-template-updates
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 5 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-template-updates
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check pinned template images
+        run: ./scripts/check-template-updates.sh

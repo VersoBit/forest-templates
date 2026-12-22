@@ -1,7 +1,7 @@
 # Open the site right after the first deploy to run the installer (it creates the admin account).
 services:
   wordpress:
-    image: wordpress:7.1.3-php8.3-apache
+    image: wordpress:7.2.0-php8.3-apache
     restart: unless-stopped
     expose: ["80"]
     depends_on:
@@ -14,8 +14,8 @@ services:
       WORDPRESS_DB_NAME: wordpress
       WORDPRESS_TABLE_PREFIX: ${TABLE_PREFIX}
       WORDPRESS_CONFIG_EXTRA: |
-        define('WP_HOME', '${{ falak.url(wordpress) }}');
-        define('WP_SITEURL', '${{ falak.url(wordpress) }}');
+        define('WP_HOME', '${{ forest.url(wordpress) }}');
+        define('WP_SITEURL', '${{ forest.url(wordpress) }}');
         define('FORCE_SSL_ADMIN', true);
     volumes:
       - wordpress-html:/var/www/html
@@ -27,7 +27,7 @@ services:
       start_period: 30s
 
   db:
-    image: mariadb:11.8.9
+    image: mariadb:11.8.10
     restart: unless-stopped
     environment:
       MARIADB_DATABASE: wordpress

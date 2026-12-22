@@ -2,14 +2,14 @@
 # create the admin account.
 services:
   appsmith:
-    image: appsmith/appsmith-ce:v2.4.2
+    image: appsmith/appsmith-ce:v2.8.3
     restart: unless-stopped
     expose: ["80"]
     environment:
       APPSMITH_ENCRYPTION_PASSWORD: ${APPSMITH_ENCRYPTION_PASSWORD}
       APPSMITH_ENCRYPTION_SALT: ${APPSMITH_ENCRYPTION_SALT}
       APPSMITH_DISABLE_TELEMETRY: "true"
-      APPSMITH_BASE_URL: ${{ falak.url(appsmith) }}
+      APPSMITH_BASE_URL: ${{ forest.url(appsmith) }}
     volumes:
       - appsmith-stacks:/appsmith-stacks
     healthcheck:

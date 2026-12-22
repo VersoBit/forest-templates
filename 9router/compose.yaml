@@ -2,7 +2,7 @@
 # one. The OpenAI-compatible endpoint is <url>/v1.
 services:
   9router:
-    image: decolua/9router:0.5.104
+    image: decolua/9router:0.6.3
     restart: unless-stopped
     expose: ["20128"]
     environment:
@@ -17,7 +17,7 @@ services:
       AUTH_COOKIE_SECURE: "true"
       ENABLE_REQUEST_LOGS: "false"
       BASE_URL: http://localhost:20128
-      NEXT_PUBLIC_BASE_URL: ${{ falak.url(9router) }}
+      NEXT_PUBLIC_BASE_URL: ${{ forest.url(9router) }}
       NEXT_TELEMETRY_DISABLED: "1"
     volumes:
       - 9router-data:/app/data

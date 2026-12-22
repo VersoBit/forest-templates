@@ -1,6 +1,6 @@
 name: Dify
 slug: dify
-version: 1.0.0
+version: 1.0.1
 description: Build LLM apps, agents, RAG pipelines and workflows visually, then serve them as APIs. Needs 4 GB RAM.
 category: ai
 icon: dify

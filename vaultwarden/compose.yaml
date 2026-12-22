@@ -1,10 +1,10 @@
 services:
   vaultwarden:
-    image: vaultwarden/server:1.37.3
+    image: vaultwarden/server:1.37.5
     restart: unless-stopped
     expose: ["80"]
     environment:
-      DOMAIN: ${{ falak.url(vaultwarden) }}
+      DOMAIN: ${{ forest.url(vaultwarden) }}
       ADMIN_TOKEN: ${ADMIN_TOKEN}
       SIGNUPS_ALLOWED: ${SIGNUPS_ALLOWED}
       ROCKET_PORT: "80"

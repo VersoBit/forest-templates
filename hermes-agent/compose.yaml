@@ -4,7 +4,7 @@
 # logins run in a console: `hermes model`.
 services:
   hermes:
-    image: nousresearch/hermes-agent:v0.22.2
+    image: nousresearch/hermes-agent:v0.23.6
     restart: unless-stopped
     # The edge reaches the dashboard from the Docker network: trust its X-Forwarded-* (secure cookies, per-client
     # login rate limit). The dashboard reads config.yaml when it starts, so the first boot restarts it once.
@@ -22,7 +22,7 @@ services:
       HERMES_DASHBOARD: "1"
       HERMES_DASHBOARD_HOST: 0.0.0.0
       HERMES_DASHBOARD_PORT: "9119"
-      HERMES_DASHBOARD_PUBLIC_URL: ${{ falak.url(hermes) }}
+      HERMES_DASHBOARD_PUBLIC_URL: ${{ forest.url(hermes) }}
       HERMES_DASHBOARD_BASIC_AUTH_USERNAME: ${HERMES_ADMIN_USERNAME}
       HERMES_DASHBOARD_BASIC_AUTH_PASSWORD: ${HERMES_ADMIN_PASSWORD}
       HERMES_DASHBOARD_BASIC_AUTH_SECRET: ${HERMES_SESSION_SECRET}

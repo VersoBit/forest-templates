@@ -1,14 +1,14 @@
 # Open the site right after the first deploy: the setup wizard creates the admin account.
 services:
   metabase:
-    image: metabase/metabase:v0.63.18.2
+    image: metabase/metabase:v0.66.2
     restart: unless-stopped
     expose: ["3000"]
     depends_on:
       db:
         condition: service_healthy
     environment:
-      MB_SITE_URL: ${{ falak.url(metabase) }}
+      MB_SITE_URL: ${{ forest.url(metabase) }}
       MB_DB_TYPE: postgres
       MB_DB_HOST: db
       MB_DB_PORT: "5432"
@@ -26,7 +26,7 @@ services:
       start_period: 120s
 
   db:
-    image: postgres:17.11-alpine
+    image: postgres:17.12-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: metabase

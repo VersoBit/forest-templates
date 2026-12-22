@@ -1,6 +1,6 @@
 services:
   paperless:
-    image: ghcr.io/paperless-ngx/paperless-ngx:3.2.1
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.2
     restart: unless-stopped
     expose: ["8000"]
     depends_on:
@@ -8,7 +8,7 @@ services:
         condition: service_healthy
     environment:
       PAPERLESS_REDIS: redis://redis:6379
-      PAPERLESS_URL: ${{ falak.url(paperless) }}
+      PAPERLESS_URL: ${{ forest.url(paperless) }}
       PAPERLESS_SECRET_KEY: ${PAPERLESS_SECRET_KEY}
       PAPERLESS_ADMIN_USER: ${PAPERLESS_ADMIN_USER}
       PAPERLESS_ADMIN_PASSWORD: ${PAPERLESS_ADMIN_PASSWORD}
@@ -26,7 +26,7 @@ services:
       start_period: 90s
 
   redis:
-    image: redis:8.8.3-alpine
+    image: redis:8.12.2-alpine
     restart: unless-stopped
     volumes:
       - paperless-redis:/data

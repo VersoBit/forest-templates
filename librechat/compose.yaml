@@ -2,7 +2,7 @@
 # user in the model picker. File chat (RAG API + pgvector) isn't included.
 services:
   librechat:
-    image: registry.librechat.ai/librechat-ai/librechat:v0.8.8
+    image: registry.librechat.ai/librechat-ai/librechat:v0.8.9
     restart: unless-stopped
     expose: ["3080"]
     depends_on:
@@ -13,8 +13,8 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: "3080"
-      DOMAIN_CLIENT: ${{ falak.url(librechat) }}
-      DOMAIN_SERVER: ${{ falak.url(librechat) }}
+      DOMAIN_CLIENT: ${{ forest.url(librechat) }}
+      DOMAIN_SERVER: ${{ forest.url(librechat) }}
       TRUST_PROXY: "1"
       NO_INDEX: "true"
       SCHEDULES_SINGLE_PROCESS: "true"
@@ -48,7 +48,7 @@ services:
       start_period: 60s
 
   mongodb:
-    image: mongo:8.0.20
+    image: mongo:8.0.40
     restart: unless-stopped
     environment:
       MONGO_INITDB_ROOT_USERNAME: librechat

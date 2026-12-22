@@ -1,6 +1,6 @@
 name: ERPNext
 slug: erpnext
-version: 1.0.0
+version: 1.0.1
 description: Open-source ERP on the Frappe framework — accounting, inventory, manufacturing, HR and CRM. Needs 4 GB RAM.
 category: business
 icon: erpnext

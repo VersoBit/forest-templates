@@ -1,7 +1,7 @@
 # Open the URL after the first deploy to finish the installer (the database settings are filled in).
 services:
   matomo:
-    image: matomo:5.14.0-apache
+    image: matomo:5.14.3-apache
     restart: unless-stopped
     expose: ["80"]
     depends_on:
@@ -25,7 +25,7 @@ services:
       start_period: 60s
 
   db:
-    image: mariadb:11.8.9
+    image: mariadb:11.8.10
     restart: unless-stopped
     environment:
       MARIADB_DATABASE: matomo

@@ -1,6 +1,6 @@
 name: BookStack
 slug: bookstack
-version: 1.0.0
+version: 1.0.1
 description: Simple wiki and documentation platform organised into shelves, books and pages.
 category: cms
 icon: bookstack

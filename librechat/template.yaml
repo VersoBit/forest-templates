@@ -1,6 +1,6 @@
 name: LibreChat
 slug: librechat
-version: 1.0.0
+version: 1.0.1
 description: ChatGPT-style chat for OpenAI, Anthropic, Google and more, with agents, multi-user accounts and search.
 category: ai
 icon: ./icon.svg

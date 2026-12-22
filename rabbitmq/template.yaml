@@ -1,6 +1,6 @@
 name: RabbitMQ
 slug: rabbitmq
-version: 1.0.0
+version: 1.0.1
 description: Message broker for queues and routing over AMQP, with its management UI.
 category: databases
 icon: rabbitmq

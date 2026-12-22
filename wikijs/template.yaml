@@ -1,6 +1,6 @@
 name: Wiki.js
 slug: wikijs
-version: 1.0.0
+version: 1.0.1
 description: Modern wiki with a Markdown and visual editor, search and fine-grained permissions.
 category: cms
 icon: wikidotjs

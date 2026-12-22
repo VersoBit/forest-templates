@@ -1,4 +1,4 @@
-# Every merge to main publishes the catalog: running Falak panels fetch it within the hour (templates:sync).
+# Every merge to main publishes the catalog: running Forest panels fetch it within the hour (templates:sync).
 #   catalog.tar.gz  the template directories + VERSION
 #   catalog.json    {version, sha256, generated_at}
 name: release
@@ -18,10 +18,14 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Check every template with the latest Falak
-        run: ./test --static $(git ls-files '*/template.yaml' | xargs -n1 dirname)
+      - name: Check every template with the latest Forest
+        run: |
+          mapfile -t dirs < <(git ls-files '*/template.yaml' | xargs -n1 dirname)
+          ./test --static "${dirs[@]}"
 
       - name: Build the catalog
         run: |

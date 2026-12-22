@@ -1,13 +1,13 @@
 services:
   directus:
-    image: directus/directus:12.4.1
+    image: directus/directus:12.7.0
     restart: unless-stopped
     expose: ["8055"]
     depends_on:
       db:
         condition: service_healthy
     environment:
-      PUBLIC_URL: ${{ falak.url(directus) }}
+      PUBLIC_URL: ${{ forest.url(directus) }}
       SECRET: ${SECRET}
       ADMIN_EMAIL: ${ADMIN_EMAIL}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
@@ -30,7 +30,7 @@ services:
       start_period: 40s
 
   db:
-    image: postgres:17.11-alpine
+    image: postgres:17.12-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: directus

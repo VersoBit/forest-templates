@@ -1,6 +1,6 @@
 name: Matomo
 slug: matomo
-version: 1.0.0
+version: 1.0.1
 description: Full-featured, privacy-respecting web analytics with heatmaps, goals and funnels.
 category: analytics
 icon: matomo

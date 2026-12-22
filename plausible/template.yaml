@@ -1,6 +1,6 @@
 name: Plausible Analytics
 slug: plausible
-version: 1.0.0
+version: 1.0.1
 description: Privacy-friendly, cookie-free web analytics (Community Edition) with ClickHouse and PostgreSQL.
 category: analytics
 icon: plausibleanalytics

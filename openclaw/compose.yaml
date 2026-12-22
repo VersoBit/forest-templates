@@ -6,7 +6,7 @@
 # `openclaw config set …`). Add a custom domain later? Also add it to gateway.controlUi.allowedOrigins.
 services:
   openclaw:
-    image: ghcr.io/openclaw/openclaw:2026.10.4
+    image: ghcr.io/openclaw/openclaw:2026.12.16
     restart: unless-stopped
     init: true
     command:
@@ -32,7 +32,7 @@ services:
       OPENCLAW_WORKSPACE_DIR: /home/node/.openclaw/workspace
       OPENCLAW_GATEWAY_PORT: "18789"
       OPENCLAW_GATEWAY_TOKEN: ${OPENCLAW_GATEWAY_TOKEN}
-      OPENCLAW_PUBLIC_ORIGIN: ${{ falak.url(openclaw) }}
+      OPENCLAW_PUBLIC_ORIGIN: ${{ forest.url(openclaw) }}
       OPENCLAW_DISABLE_BONJOUR: "1"
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

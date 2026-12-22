@@ -2,7 +2,7 @@
 # needs one (REQUIRE_API_KEY). The OpenAI-compatible endpoint is <url>/v1.
 services:
   omniroute:
-    image: diegosouzapw/omniroute:3.8.55
+    image: cheaperinference/omniroute:3.8.55
     restart: unless-stopped
     stop_grace_period: 40s
     expose: ["20128"]

@@ -3,7 +3,7 @@
 # URLs; the S3 API refuses anything unsigned. The `langfuse` bucket is created before MinIO starts.
 services:
   langfuse-worker:
-    image: langfuse/langfuse-worker:4.101.0
+    image: docker.langfuse.com/langfuse/langfuse-worker:4.101.0
     restart: unless-stopped
     depends_on: &langfuse-depends-on
       postgres:
@@ -54,7 +54,7 @@ services:
       start_period: 120s
 
   langfuse-web:
-    image: langfuse/langfuse:4.101.0
+    image: docker.langfuse.com/langfuse/langfuse:4.101.0
     restart: unless-stopped
     depends_on: *langfuse-depends-on
     expose: ["3000"]
@@ -100,12 +100,12 @@ services:
       retries: 10
       start_period: 30s
 
-  # pgsty/minio is a maintained community build of MinIO (upstream no longer publishes images).
+  # pgsty/silo is the renamed community-maintained fork of MinIO (`pgsty/minio` stopped publishing after `RELEASE.2026-08-04T00-00-00Z`).
   minio:
-    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z
     restart: unless-stopped
     entrypoint: sh
-    command: -c 'mkdir -p /data/langfuse && exec minio server --address ":9000" /data'
+    command: -c 'mkdir -p /data/langfuse && exec silo server --address ":9000" /data'
     expose: ["9000"]
     environment:
       MINIO_ROOT_USER: langfuse
@@ -114,7 +114,7 @@ services:
     volumes:
       - langfuse-minio:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "mcli", "ready", "local"]
       interval: 10s
       timeout: 5s
       retries: 10

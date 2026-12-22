@@ -1,6 +1,6 @@
 name: Langfuse
 slug: langfuse
-version: 1.0.2
+version: 1.0.3
 description: LLM engineering platform — tracing, evals, prompt management and metrics. ClickHouse inside; needs 4 GB RAM.
 category: ai
 icon: ./icon.svg

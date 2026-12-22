@@ -1,8 +1,8 @@
-# pgsty/minio is a maintained community build of MinIO (the upstream project no longer publishes images).
+# pgsty/silo is the renamed community-maintained fork of MinIO (formerly pgsty/minio, which stopped publishing after RELEASE.2026-08-04T00-00-00Z).
 # Two public URLs: the S3 API (minio) and the web console (console, a proxy to MinIO's console port).
 services:
   minio:
-    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z
     restart: unless-stopped
     command: server /data --address ":9000" --console-address ":9001"
     expose: ["9000", "9001"]
@@ -14,7 +14,7 @@ services:
     volumes:
       - minio-data:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "mcli", "ready", "local"]
       interval: 15s
       timeout: 5s
       retries: 10

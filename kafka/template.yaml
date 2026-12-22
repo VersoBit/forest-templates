@@ -1,6 +1,6 @@
 name: Apache Kafka
 slug: kafka
-version: 1.0.1
+version: 1.0.2
 description: Event streaming on a single broker (KRaft, no ZooKeeper), with a web UI behind a login.
 category: databases
 icon: kafka

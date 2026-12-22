@@ -35,7 +35,7 @@ services:
       start_period: 40s
 
   ui:
-    image: kafbat/kafka-ui:v1.5.1
+    image: ghcr.io/kafbat/kafka-ui:v1.5.1
     restart: unless-stopped
     expose: ["8080"]
     depends_on:

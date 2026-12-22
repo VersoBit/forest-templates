@@ -87,14 +87,15 @@ services:
     restart: unless-stopped
     user: "101:101"
     environment:
-      CLICKHOUSE_DB: default
+      # The default database exists already. Setting CLICKHOUSE_DB starts a temporary server during init.
       CLICKHOUSE_USER: langfuse
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
     volumes:
       - langfuse-clickhouse:/var/lib/clickhouse
       - langfuse-clickhouse-logs:/var/log/clickhouse-server
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8123/ping || exit 1"]
+      # The distroless image has no shell. The client reads CLICKHOUSE_USER and CLICKHOUSE_PASSWORD.
+      test: ["CMD", "clickhouse", "client", "--query", "SELECT 1"]
       interval: 10s
       timeout: 5s
       retries: 10

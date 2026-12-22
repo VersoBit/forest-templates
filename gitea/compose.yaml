@@ -1,7 +1,7 @@
 # Git over HTTPS only (SSH is disabled; the edge routes HTTP). The first registered user becomes the admin.
 services:
   gitea:
-    image: gitea/gitea:28.5.0
+    image: docker.gitea.com/gitea:28.5.0
     restart: unless-stopped
     expose: ["3000"]
     environment:

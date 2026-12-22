@@ -1,3 +1,5 @@
+# DEPRECATED: Upstream FlowiseAI/Flowise was archived in August 2026 (final release 3.1.4) and no longer receives
+# updates or security fixes. Kept deployable for legacy use only; prefer Dify or Langflow for new deployments.
 # Flowise lets the first visitor create the owner account. `setup` creates it from the admin inputs as soon as
 # Flowise answers, then stays up idle. Flowise wants a symbol in passwords and the generated one has none, so the
 # account is registered with the password plus a fixed suffix and its hash is then set to the plain password.

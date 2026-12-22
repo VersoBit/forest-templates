@@ -1,13 +1,13 @@
-name: Flowise
+name: Flowise (Deprecated)
 slug: flowise
-version: 1.0.2
-description: Drag-and-drop builder for LLM apps, AI agents and RAG chatbots, served as APIs and embeddable chat.
+version: 1.0.3
+description: Deprecated — upstream Flowise was archived in Aug 2026 and receives no updates. Consider Dify or Langflow instead.
 category: ai
 icon: ./icon.svg
 docs: https://docs.flowiseai.com
 stateful: true
 min_memory_mb: 1536
-tags: [llm, agents, rag, low-code, chatbot]
+tags: [deprecated, llm, agents, rag, low-code, chatbot]
 public:
   - service: flowise
     port: 3000

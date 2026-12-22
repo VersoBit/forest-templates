@@ -83,7 +83,7 @@ services:
       start_period: 120s
 
   clickhouse:
-    image: clickhouse/clickhouse-server:25.12.11.4
+    image: clickhouse/clickhouse-server:26.12.3.7
     restart: unless-stopped
     user: "101:101"
     environment:
@@ -135,7 +135,7 @@ services:
       retries: 10
 
   postgres:
-    image: postgres:17.12-alpine
+    image: postgres:19.0-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: langfuse
@@ -144,7 +144,7 @@ services:
       TZ: UTC
       PGTZ: UTC
     volumes:
-      - langfuse-db:/var/lib/postgresql/data
+      - langfuse-db:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U langfuse -d langfuse"]
       interval: 10s

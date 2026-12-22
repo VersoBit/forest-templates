@@ -1,6 +1,6 @@
 name: CLIProxyAPI
 slug: cliproxyapi
-version: 1.0.1
+version: 1.0.2
 description: Turn Claude Code, Codex and other CLI subscriptions into an OpenAI-compatible API, with a web management console.
 category: ai
 icon: ./icon.svg

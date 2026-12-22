@@ -100,14 +100,14 @@ services:
       start_period: 300s
 
   db:
-    image: postgres:17.12-alpine
+    image: postgres:19.0-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: paperclip
       POSTGRES_USER: paperclip
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - paperclip-db:/var/lib/postgresql/data
+      - paperclip-db:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U paperclip -d paperclip"]
       interval: 10s

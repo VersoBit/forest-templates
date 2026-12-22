@@ -1,6 +1,6 @@
 name: OpenClaw
 slug: openclaw
-version: 1.0.1
+version: 1.0.2
 description: Personal AI assistant gateway with its Control UI; chat, agents and channels like Telegram or Slack.
 category: ai
 icon: ./icon.svg

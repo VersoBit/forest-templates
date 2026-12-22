@@ -1,6 +1,6 @@
 name: Directus
 slug: directus
-version: 1.0.1
+version: 1.0.2
 description: Instant REST + GraphQL API and no-code data studio on top of PostgreSQL.
 category: cms
 icon: directus

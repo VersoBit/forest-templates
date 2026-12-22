@@ -1,35 +1,39 @@
-# Open the URL after the first deploy to create the admin account (the setup page is open until you do).
+# Wiki.js 3 creates the administrator from these inputs on the first start with an empty database.
 services:
   wiki:
-    image: requarks/wiki:2.5.317
+    image: requarks/wiki:3.11.0
     restart: unless-stopped
     expose: ["3000"]
     depends_on:
       db:
         condition: service_healthy
     environment:
-      DB_TYPE: postgres
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASS: ${ADMIN_PASSWORD}
       DB_HOST: db
       DB_PORT: "5432"
       DB_USER: wiki
       DB_PASS: ${POSTGRES_PASSWORD}
       DB_NAME: wiki
+    volumes:
+      - wiki-content:/wiki/data/content
+      - wiki-repo:/wiki/data/repo
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/healthz || exit 1"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/_ready || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 15
       start_period: 30s
 
   db:
-    image: postgres:17.12-alpine
+    image: postgres:19.0-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: wiki
       POSTGRES_USER: wiki
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - wiki-db:/var/lib/postgresql/data
+      - wiki-db:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U wiki -d wiki"]
       interval: 10s
@@ -38,4 +42,6 @@ services:
       start_period: 20s
 
 volumes:
+  wiki-content:
+  wiki-repo:
   wiki-db:

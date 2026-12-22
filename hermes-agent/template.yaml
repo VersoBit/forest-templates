@@ -1,6 +1,6 @@
 name: Hermes Agent
 slug: hermes-agent
-version: 1.0.1
+version: 1.0.2
 description: Nous Research's self-improving AI agent with memory, skills and a password-protected web dashboard.
 category: ai
 icon: ./icon.svg

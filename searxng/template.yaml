@@ -1,6 +1,6 @@
 name: SearXNG
 slug: searxng
-version: 1.0.1
+version: 1.0.2
 description: Private metasearch engine with a JSON API for AI agents. No user accounts; protect it with basic auth.
 category: ai
 icon: searxng

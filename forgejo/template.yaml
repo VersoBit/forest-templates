@@ -1,6 +1,6 @@
 name: Forgejo
 slug: forgejo
-version: 1.0.1
+version: 1.0.2
 description: Community-run Git forge with pull requests, issues, packages and Actions (a Gitea fork).
 category: dev-tools
 icon: forgejo

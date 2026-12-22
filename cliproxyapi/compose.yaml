@@ -5,7 +5,7 @@
 # callback field. Codex can also log in with the device flow.
 services:
   cliproxyapi:
-    image: eceasy/cli-proxy-api:v8.1.32
+    image: eceasy/cli-proxy-api:v8.1.35
     restart: unless-stopped
     entrypoint: ["/bin/bash", "-c"]
     command:

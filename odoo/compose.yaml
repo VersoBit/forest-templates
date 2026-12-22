@@ -1,9 +1,9 @@
-# Odoo 19 Community. First visit: create the database in the form Odoo shows (it asks for the master password).
+# Odoo 20 Community. First visit: create the database in the form Odoo shows (it asks for the master password).
 # Threaded mode (workers = 0) serves the web client and /websocket on 8069, so the edge needs no path routing to the
 # gevent port 8072 (only used with workers > 0). The config file is written from the variables on every start.
 services:
   odoo:
-    image: odoo:19.0-20261215
+    image: odoo:20.0-20261215
     restart: unless-stopped
     entrypoint: ["/bin/bash", "-c"]
     # The database credentials go in the config file (0600), not on odoo's argv as the image's entrypoint would
@@ -33,14 +33,14 @@ services:
       start_period: 60s
 
   db:
-    image: postgres:17.12-alpine
+    image: postgres:19.0-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: odoo
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - odoo-db:/var/lib/postgresql/data
+      - odoo-db:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U odoo -d postgres"]
       interval: 10s

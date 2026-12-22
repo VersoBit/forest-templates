@@ -223,14 +223,14 @@ services:
 
   # Squid forward proxy for outbound HTTP from workflows and sandboxed code: private addresses are refused.
   ssrf_proxy:
-    image: ubuntu/squid:6.6-24.04_edge
+    image: ubuntu/squid:7.2-26.04_stable
     restart: unless-stopped
-    entrypoint: ["bash", "-c"]
+    entrypoint: ["sh", "-c"]
     command:
       - |
-        cat > /etc/squid/squid.conf <<'EOF'
+        cat > /run/squid.conf <<'EOF'
         acl client_localnet src 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fc00::/7 fe80::/10
-        acl to_private_networks dst 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 224.0.0.0/4 240.0.0.0/4 ::/128 ::1/128 ::ffff:0:0/96 ::/96 fc00::/7 fe80::/10
+        acl to_private_networks dst 0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 224.0.0.0/4 240.0.0.0/4 ::/96 fc00::/7 fe80::/10
         acl SSL_ports port 443
         acl Safe_ports port 80 21 443 70 210 1025-65535 280 488 591 777
         acl CONNECT method CONNECT
@@ -245,6 +245,8 @@ services:
         http_access deny all
         coredump_dir /var/spool/squid
         cache deny all
+        max_filedescriptors 1024
+        pinger_enable off
         client_request_buffer_max_size 100 MB
         connect_timeout 30 seconds
         request_timeout 2 minutes
@@ -256,14 +258,14 @@ services:
         access_log daemon:/var/log/squid/access.log
         cache_log /var/log/squid/cache.log
         EOF
-        # squid runs as proxy, which cannot open the container's stdout: log to files and follow them, as upstream does.
-        tail -F /var/log/squid/access.log /var/log/squid/cache.log 2>/dev/null &
-        /usr/sbin/squid -Nz -f /etc/squid/squid.conf
+        # Ubuntu 26.04's squid rock runs as _daemon_ (584792) with /bin/sh and squid-gnutls; /etc/squid is read-only, /run is writable.
+        tail --follow=name --retry /var/log/squid/access.log /var/log/squid/cache.log 2>/dev/null &
+        /usr/sbin/squid-gnutls -Nz -f /run/squid.conf
         rm -f /run/squid.pid /var/run/squid.pid
-        exec /usr/sbin/squid -f /etc/squid/squid.conf -NYC 1
+        exec /usr/sbin/squid-gnutls -f /run/squid.conf -NYC
     networks: [default, ssrf_proxy_network]
     healthcheck:
-      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/3128"]
+      test: ["CMD", "perl", "-MIO::Socket::INET", "-e", "exit(IO::Socket::INET->new(PeerAddr=>'127.0.0.1',PeerPort=>3128,Timeout=>2)?0:1)"]
       interval: 15s
       timeout: 5s
       retries: 10

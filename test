@@ -9,10 +9,11 @@
 #
 # Needs Docker (with Compose v2) and jq. FOREST_CHECKER="php /path/to/control-plane/artisan" uses a local Forest
 # checkout instead of the control-plane image. TIMEOUT (seconds, default 900) bounds the wait for healthy services.
+# On disposable runners, TEST_REMOVE_IMAGES=1 also removes each stack's images during teardown.
 set -euo pipefail
 
 IMAGE=ghcr.io/versobit/forest-control-plane
-CURL=curlimages/curl:8.11.1
+CURL=curlimages/curl:8.24.0
 TIMEOUT=${TIMEOUT:-900}
 forest=latest static=0 keep=0 slugs=()
 
@@ -83,6 +84,7 @@ images_ok() {
 
 boot() {
     local compose=$1 env=$2 public=$3 project=$4 service port path container code
+    started=1
     if ! docker compose -p "$project" -f "$compose" --env-file "$env" up -d --quiet-pull --wait --wait-timeout "$TIMEOUT"; then
         docker compose -p "$project" -f "$compose" --env-file "$env" ps -a >&2 || true
         docker compose -p "$project" -f "$compose" --env-file "$env" logs --tail 30 >&2 || true
@@ -99,6 +101,18 @@ boot() {
         fi
         echo "  $service:$port$path → $code"
     done < <(jq -r '.[] | "\(.service) \(.port) \(.path)"' "$public")
+}
+
+cleanup() {
+    # A static check or a failed render must leave an existing project with this slug alone.
+    if (( started )); then
+        local args=(down -v --remove-orphans)
+        if [[ ${TEST_REMOVE_IMAGES:-0} == 1 ]]; then
+            args+=(--rmi all)
+        fi
+        docker compose -p "$project" -f "$out/compose.yaml" --env-file "$out/.env" "${args[@]}" >/dev/null 2>&1 || true
+    fi
+    rm -rf "$out"
 }
 
 for slug in "${slugs[@]}"; do
@@ -123,28 +137,24 @@ for slug in "${slugs[@]}"; do
 
     out=$(mktemp -d)
     project=tpl-$slug
+    started=0
     if [[ $keep == 0 ]]; then
-        # shellcheck disable=SC2064 # expand now: one trap per template
-        trap "docker compose -p '$project' -f '$out/compose.yaml' --env-file '$out/.env' down -v --remove-orphans >/dev/null 2>&1 || true; rm -rf '$out'" EXIT
+        trap cleanup EXIT
     fi
 
     echo "── $slug (Forest $version)"
     if ! render "$slug" "$out" "$version"; then
         fail "Forest's checks"
-        continue
-    fi
-    if [[ $static == 0 ]]; then
+    elif [[ $static == 0 ]]; then
         if ! images_ok "$out/compose.yaml" "$out/.env"; then
             fail "images"
-            continue
-        fi
-        if ! boot "$out/compose.yaml" "$out/.env" "$out/public.json" "$project"; then
+        elif ! boot "$out/compose.yaml" "$out/.env" "$out/public.json" "$project"; then
             fail "boot"
         fi
     fi
     if [[ $keep == 0 ]]; then
-        docker compose -p "$project" -f "$out/compose.yaml" --env-file "$out/.env" down -v --remove-orphans >/dev/null 2>&1 || true
-        rm -rf "$out"
+        cleanup
+        trap - EXIT
     fi
     [[ " ${failed[*]-} " == *" $slug "* ]] || echo "PASS $slug"
 done

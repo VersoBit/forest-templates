@@ -45,6 +45,8 @@ jobs:
         if: steps.changed.outputs.found == 'true'
         env:
           SLUGS: ${{ steps.changed.outputs.slugs }}
+          # Release disk space between stacks on the disposable runner.
+          TEST_REMOVE_IMAGES: "1"
         run: |
           read -r -a slugs <<< "$SLUGS"
           ./test "${slugs[@]}"

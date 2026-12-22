@@ -1,6 +1,6 @@
 name: Gitea
 slug: gitea
-version: 1.0.0
+version: 1.0.1
 description: Lightweight self-hosted Git service with pull requests, issues, packages and Actions.
 category: dev-tools
 icon: gitea

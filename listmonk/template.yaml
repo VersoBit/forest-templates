@@ -1,6 +1,6 @@
 name: listmonk
 slug: listmonk
-version: 1.0.1
+version: 1.0.2
 description: High-performance newsletter and mailing list manager with PostgreSQL.
 category: communication
 icon: listmonk

@@ -22,14 +22,14 @@ services:
       start_period: 40s
 
   db:
-    image: postgres:17.12-alpine
+    image: postgres:19.0-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: nocodb
       POSTGRES_USER: nocodb
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - nocodb-db:/var/lib/postgresql/data
+      - nocodb-db:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U nocodb -d nocodb"]
       interval: 10s

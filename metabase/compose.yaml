@@ -1,7 +1,7 @@
 # Open the site right after the first deploy: the setup wizard creates the admin account.
 services:
   metabase:
-    image: metabase/metabase:v0.66.2
+    image: metabase/metabase:v0.66.2.3
     restart: unless-stopped
     expose: ["3000"]
     depends_on:
@@ -26,14 +26,14 @@ services:
       start_period: 120s
 
   db:
-    image: postgres:17.12-alpine
+    image: postgres:19.0-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: metabase
       POSTGRES_USER: metabase
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - metabase-db:/var/lib/postgresql/data
+      - metabase-db:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U metabase -d metabase"]
       interval: 10s

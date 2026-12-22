@@ -1,6 +1,6 @@
 services:
   qdrant:
-    image: qdrant/qdrant:v1.20.4
+    image: qdrant/qdrant:v1.21.0
     restart: unless-stopped
     expose: ["6333"]
     environment:

@@ -1,6 +1,6 @@
 name: LiteLLM
 slug: litellm
-version: 1.0.1
+version: 1.0.2
 description: LLM gateway with an admin UI — 100+ providers behind one OpenAI-compatible API, with virtual keys and spend tracking.
 category: ai
 icon: ./icon.svg

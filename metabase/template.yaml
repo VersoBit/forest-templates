@@ -1,6 +1,6 @@
 name: Metabase
 slug: metabase
-version: 1.0.1
+version: 1.0.2
 description: Business intelligence and dashboards anyone on your team can use, with PostgreSQL as its app database.
 category: analytics
 icon: metabase

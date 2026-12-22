@@ -1,4 +1,4 @@
-# Mirrors plausible/community-edition v3.2.2 (ClickHouse 24.12 and PostgreSQL 16 are the versions it is tested with).
+# Based on plausible/community-edition v3.2.2 with ClickHouse 26.12 and PostgreSQL 19.
 services:
   plausible:
     image: ghcr.io/plausible/community-edition:v3.2.2
@@ -32,12 +32,12 @@ services:
       start_period: 90s
 
   plausible_db:
-    image: postgres:16.16-alpine
+    image: postgres:19.0-alpine
     restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - plausible-db:/var/lib/postgresql/data
+      - plausible-db:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
@@ -46,7 +46,7 @@ services:
       start_period: 30s
 
   plausible_events_db:
-    image: clickhouse/clickhouse-server:24.12.6.70-alpine
+    image: clickhouse/clickhouse-server:26.12.3.7-alpine
     restart: unless-stopped
     environment:
       CLICKHOUSE_SKIP_USER_SETUP: "1"

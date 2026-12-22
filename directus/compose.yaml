@@ -1,6 +1,6 @@
 services:
   directus:
-    image: directus/directus:12.7.0
+    image: directus/directus:12.8.0
     restart: unless-stopped
     expose: ["8055"]
     depends_on:
@@ -30,14 +30,14 @@ services:
       start_period: 40s
 
   db:
-    image: postgres:17.12-alpine
+    image: postgres:19.0-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: directus
       POSTGRES_USER: directus
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - directus-db:/var/lib/postgresql/data
+      - directus-db:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U directus -d directus"]
       interval: 10s

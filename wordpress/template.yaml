@@ -1,6 +1,6 @@
 name: WordPress
 slug: wordpress
-version: 1.0.2
+version: 1.0.3
 description: The world's most popular CMS, on Apache with MariaDB.
 category: cms
 icon: wordpress

@@ -2,7 +2,7 @@
 # one. The OpenAI-compatible endpoint is <url>/v1.
 services:
   9router:
-    image: decolua/9router:0.6.3
+    image: decolua/9router:0.6.5
     restart: unless-stopped
     expose: ["20128"]
     environment:

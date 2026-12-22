@@ -1,4 +1,4 @@
-# Mirrors frappe/frappe_docker pwd.yml (ERPNext v16.64.0, MariaDB 11.8). Its one-shot jobs (configurator,
+# Based on frappe/frappe_docker pwd.yml with ERPNext v16.64.0 and MariaDB 13.1. Its one-shot jobs (configurator,
 # create-site) run their step and then stay up idle with a healthcheck on a marker: Forest deploys with
 # `docker compose up --wait`, keeps every service restarting unless stopped, and reports an exited container as down.
 # The first start creates the site (3 to 5 minutes); later starts migrate it, so a newer image upgrades it, and set
@@ -207,7 +207,7 @@ services:
       start_period: 30s
 
   db:
-    image: mariadb:11.8.10
+    image: mariadb:13.1.2
     restart: unless-stopped
     command:
       - --character-set-server=utf8mb4

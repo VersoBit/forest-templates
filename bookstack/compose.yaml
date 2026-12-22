@@ -1,7 +1,7 @@
 # Sign in with admin@admin.com / password after the first deploy and change both right away.
 services:
   bookstack:
-    image: linuxserver/bookstack:26.12.20261215
+    image: lscr.io/linuxserver/bookstack:26.12.1
     restart: unless-stopped
     expose: ["80"]
     depends_on:

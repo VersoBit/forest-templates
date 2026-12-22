@@ -83,7 +83,7 @@ services:
       start_period: 120s
 
   clickhouse:
-    image: clickhouse/clickhouse-server:26.12.3.7
+    image: clickhouse/clickhouse-server:26.12.3.7-alpine
     restart: unless-stopped
     user: "101:101"
     environment:

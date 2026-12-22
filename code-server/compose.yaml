@@ -1,7 +1,7 @@
 # The workspace is the container's /home/coder (a named volume); it cannot reach the server's own files.
 services:
   code-server:
-    image: codercom/code-server:4.139.1
+    image: codercom/code-server:4.151.0
     restart: unless-stopped
     expose: ["8080"]
     environment:

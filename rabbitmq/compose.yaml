@@ -3,7 +3,7 @@
 # container would start empty.
 services:
   rabbitmq:
-    image: rabbitmq:4.4.0-management-alpine
+    image: rabbitmq:4.4.2-management-alpine
     restart: unless-stopped
     hostname: rabbitmq
     expose: ["5672", "15672"]

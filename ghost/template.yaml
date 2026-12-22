@@ -1,6 +1,6 @@
 name: Ghost
 slug: ghost
-version: 1.0.0
+version: 1.0.1
 description: Publishing platform for blogs, newsletters and paid memberships, with MySQL.
 category: cms
 icon: ghost

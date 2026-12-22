@@ -2,7 +2,7 @@
 # keys under Virtual Keys; clients call <url>/v1 with a virtual key or the master key.
 services:
   litellm:
-    image: ghcr.io/berriai/litellm:v1.105.1
+    image: ghcr.io/berriai/litellm:v1.114.2
     restart: unless-stopped
     expose: ["4000"]
     depends_on:
@@ -25,7 +25,7 @@ services:
       start_period: 90s
 
   db:
-    image: postgres:17.11-alpine
+    image: postgres:17.12-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: litellm

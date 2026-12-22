@@ -45,7 +45,7 @@ services:
       start_period: 15s
 
   console:
-    image: caddy:2.11.4-alpine
+    image: caddy:2.11.9-alpine
     restart: unless-stopped
     expose: ["8080"]
     depends_on:

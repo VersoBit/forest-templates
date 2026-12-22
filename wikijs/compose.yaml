@@ -1,7 +1,7 @@
 # Open the URL after the first deploy to create the admin account (the setup page is open until you do).
 services:
   wiki:
-    image: requarks/wiki:2.5.315
+    image: requarks/wiki:2.5.317
     restart: unless-stopped
     expose: ["3000"]
     depends_on:
@@ -22,7 +22,7 @@ services:
       start_period: 30s
 
   db:
-    image: postgres:17.11-alpine
+    image: postgres:17.12-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: wiki

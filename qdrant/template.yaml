@@ -1,6 +1,6 @@
 name: Qdrant
 slug: qdrant
-version: 1.0.0
+version: 1.0.1
 description: Vector database for semantic search and RAG, with a web dashboard at /dashboard.
 category: ai
 icon: qdrant

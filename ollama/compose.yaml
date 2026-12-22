@@ -1,7 +1,7 @@
 # Pull a model from Admin Panel → Settings → Models (e.g. llama3.2:3b). Models run on the CPU; size the server to the model.
 services:
   open-webui:
-    image: ghcr.io/open-webui/open-webui:v0.11.4
+    image: ghcr.io/open-webui/open-webui:v0.14.3
     restart: unless-stopped
     expose: ["8080"]
     depends_on:
@@ -23,7 +23,7 @@ services:
       start_period: 120s
 
   ollama:
-    image: ollama/ollama:0.35.0
+    image: ollama/ollama:0.40.25
     restart: unless-stopped
     volumes:
       - ollama-data:/root/.ollama

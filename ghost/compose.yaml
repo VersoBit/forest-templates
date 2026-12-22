@@ -1,7 +1,7 @@
 # Finish setup at <url>/ghost right after the first deploy (the first visitor creates the owner account).
 services:
   ghost:
-    image: ghost:6.65.0-alpine
+    image: ghost:6.85.0-alpine
     restart: unless-stopped
     expose: ["2368"]
     depends_on:
@@ -19,15 +19,15 @@ services:
     volumes:
       - ghost-content:/var/lib/ghost/content
     healthcheck:
-      # TCP check: HTTP requests are redirected to the https URL.
-      test: ["CMD", "node", "-e", "require('net').connect(2368, '127.0.0.1').on('connect', () => process.exit(0)).on('error', () => process.exit(1))"]
+      # HTTP check: any 2xx or 3xx response is healthy; the redirect to the https URL is not followed.
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:2368/', (r) => process.exit(r.statusCode >= 200 && r.statusCode < 400 ? 0 : 1)).on('error', () => process.exit(1))"]
       interval: 15s
       timeout: 5s
       retries: 10
-      start_period: 60s
+      start_period: 180s
 
   db:
-    image: mysql:8.4.11
+    image: mysql:8.4.13.1
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}

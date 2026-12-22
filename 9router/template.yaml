@@ -1,6 +1,6 @@
 name: 9Router
 slug: 9router
-version: 1.0.0
+version: 1.0.1
 description: AI router with a dashboard — one OpenAI-compatible endpoint over subscriptions, API keys and free tiers.
 category: ai
 icon: ./icon.svg

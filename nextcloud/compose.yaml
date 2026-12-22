@@ -1,7 +1,7 @@
 # The first start installs Nextcloud (a few minutes). Forest's edge terminates TLS: Nextcloud trusts the proxy headers.
 services:
   nextcloud:
-    image: nextcloud:34.0.5-apache
+    image: nextcloud:34.0.7-apache
     restart: unless-stopped
     expose: ["80"]
     depends_on:
@@ -34,7 +34,7 @@ services:
       start_period: 300s
 
   db:
-    image: mariadb:11.8.9
+    image: mariadb:11.8.10
     restart: unless-stopped
     command: ["--transaction-isolation=READ-COMMITTED", "--binlog-format=ROW"]
     environment:
@@ -52,7 +52,7 @@ services:
       start_period: 30s
 
   redis:
-    image: redis:8.8.3-alpine
+    image: redis:8.12.2-alpine
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]

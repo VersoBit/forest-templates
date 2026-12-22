@@ -1,6 +1,6 @@
 name: Redis Stack
 slug: redis-stack
-version: 1.0.0
+version: 1.0.1
 description: Redis with JSON, search, time series and probabilistic structures, plus the RedisInsight GUI behind a password.
 category: databases
 icon: redis

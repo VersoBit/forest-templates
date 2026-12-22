@@ -1,6 +1,6 @@
 services:
   n8n:
-    image: n8nio/n8n:2.40.7
+    image: n8nio/n8n:2.50.16
     restart: unless-stopped
     expose: ["5678"]
     environment:

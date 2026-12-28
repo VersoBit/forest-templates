@@ -1,0 +1,25 @@
+# The all-in-one image manages its own PostgreSQL and Redis. Back up /baserow/data and all generated secrets
+# together. Restrict registration in the admin settings after first sign-in.
+services:
+  web:
+    image: baserow/baserow:3.0.2
+    restart: unless-stopped
+    expose: ['80']
+    environment:
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+      SECRET_KEY: ${SECRET_KEY}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      BASEROW_PUBLIC_URL: ${{ forest.url(web) }}
+      BASEROW_CADDY_ADDRESSES: :80
+      BASEROW_ENABLE_SECURE_PROXY_SSL_HEADER: 'true'
+    volumes:
+      - baserow-data:/baserow/data
+    healthcheck:
+      test: [CMD, /bin/bash, /baserow/backend/docker/docker-entrypoint.sh, backend-healthcheck]
+      interval: 12s
+      timeout: 15s
+      retries: 15
+      start_period: 150s
+
+volumes:
+  baserow-data:

@@ -1,0 +1,26 @@
+name: Baserow
+slug: baserow
+version: 1.0.0
+description: Organize operations data in shared tables, create forms and build internal applications without coding.
+category: databases
+icon: ./icon.svg
+docs: https://baserow.io/docs/installation/install-with-docker
+stateful: true
+min_memory_mb: 3072
+tags: [no code, databases, tables, forms, spreadsheet]
+public:
+  - service: web
+    port: 80
+inputs:
+  - key: DATABASE_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password
+  - key: SECRET_KEY
+    type: secret
+    generate: secret(64)
+    label: Application secret
+  - key: REDIS_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Redis password

@@ -1,0 +1,31 @@
+name: GrowthBook
+slug: growthbook
+version: 1.0.0
+description: Feature flags and A/B experiments with a warehouse data connection.
+category: analytics
+icon: ./icon.svg
+docs: https://docs.growthbook.io/self-host
+stateful: true
+min_memory_mb: 1024
+tags: [experiments, ab testing, product analytics, feature flags]
+public:
+  - service: growthbook
+    port: 3000
+  - service: growthbook-api
+    port: 8080
+    health_check_path: /healthcheck
+inputs:
+  - key: JWT_SECRET
+    type: secret
+    generate: secret(64)
+    label: JWT secret
+    description: Signs API sessions. Keep it stable across redeploys.
+  - key: ENCRYPTION_KEY
+    type: secret
+    generate: secret(64)
+    label: Encryption key
+    description: Encrypts stored data source credentials.
+  - key: MONGO_PASSWORD
+    type: secret
+    generate: password(32)
+    label: MongoDB password

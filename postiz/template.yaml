@@ -1,0 +1,31 @@
+name: Postiz
+slug: postiz
+version: 1.0.0
+description: Plan marketing campaigns and schedule posts across company accounts from a shared calendar.
+category: communication
+icon: ./icon.svg
+docs: https://docs.postiz.com/self-host/configuration/docker
+stateful: true
+min_memory_mb: 3072
+tags: [social media, publishing, scheduling, marketing]
+public:
+  - service: web
+    port: 5000
+inputs:
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password
+  - key: TEMPORAL_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Temporal database password
+  - key: JWT_SECRET
+    type: secret
+    generate: hex(64)
+    label: Session signing secret
+  - key: DISABLE_REGISTRATION
+    type: boolean
+    default: 'false'
+    label: Close registration
+    description: Close registration after creating your first account.

@@ -1,0 +1,25 @@
+name: Grist
+slug: grist
+version: 1.0.0
+description: Spreadsheet-database hybrid for operational tools with formulas and linked tables.
+category: databases
+icon: ./icon.svg
+docs: https://support.getgrist.com/self-managed/
+stateful: true
+min_memory_mb: 1024
+tags: [spreadsheets, relational data, tables, operations]
+public:
+  - service: grist
+    port: 8484
+    health_check_path: /status
+inputs:
+  - key: GRIST_SESSION_SECRET
+    type: secret
+    generate: secret(64)
+    label: Session secret
+    description: Signs sessions. Keep it stable across redeploys.
+  - key: GRIST_BOOT_KEY
+    type: secret
+    generate: secret(48)
+    label: Administrator setup key
+    description: Use this key at /boot to choose the administrator email and configure authentication before sharing the site.

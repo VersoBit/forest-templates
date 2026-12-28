@@ -1,0 +1,24 @@
+# Use the generated key at /boot for first-run setup. Set up authentication before sharing the site.
+services:
+  grist:
+    image: gristlabs/grist:1.7.23
+    restart: unless-stopped
+    expose: ["8484"]
+    environment:
+      GRIST_SESSION_SECRET: ${GRIST_SESSION_SECRET}
+      GRIST_FORCE_LOGIN: "true"
+      GRIST_ANON_PLAYGROUND: "false"
+      GRIST_TELEMETRY_LEVEL: "off"
+      APP_HOME_URL: ${{ forest.url(grist) }}
+      GRIST_BOOT_KEY: ${GRIST_BOOT_KEY}
+    volumes:
+      - grist-data:/persist
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8484/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+volumes:
+  grist-data:

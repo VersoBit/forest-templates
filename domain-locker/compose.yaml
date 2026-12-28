@@ -1,0 +1,23 @@
+# The self-hosted image manages refresh tasks and stores its SQLite database under /data. Retain the password and
+# API key across redeployments.
+services:
+  web:
+    image: lissy93/domain-locker:0.3.13
+    restart: unless-stopped
+    expose: ['3000']
+    environment:
+      DL_AUTH_PASSWORD: ${DL_AUTH_PASSWORD}
+      DL_API_KEY: ${DL_API_KEY}
+      DL_ENV_TYPE: selfHosted
+      DL_BASE_URL: ${{ forest.url(web) }}
+    volumes:
+      - domain-locker-data:/data
+    healthcheck:
+      test: [CMD, node, -e, 'require(''http'').get(''http://127.0.0.1:3000/api/health'',r=>process.exit(r.statusCode<500?0:1)).on(''error'',()=>process.exit(1))']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 50s
+
+volumes:
+  domain-locker-data:

@@ -1,0 +1,20 @@
+name: ONLYOFFICE Docs
+slug: onlyoffice-docs
+version: 1.0.0
+description: Document Server for editing office files, pair it with a file host connector.
+category: storage
+icon: ./icon.svg
+docs: https://github.com/ONLYOFFICE/Docker-DocumentServer
+stateful: true
+min_memory_mb: 2048
+tags: [office, documents, spreadsheets, nextcloud, collaboration]
+public:
+  - service: documentserver
+    port: 80
+    health_check_path: /healthcheck
+inputs:
+  - key: JWT_SECRET
+    type: secret
+    generate: secret(64)
+    label: JWT secret
+    description: Shared by the document server and the file host connector.

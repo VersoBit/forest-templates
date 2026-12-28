@@ -1,0 +1,30 @@
+# Based on ONLYOFFICE/Docker-DocumentServer. Pair this service with a file host (for example
+# Nextcloud) and its ONLYOFFICE connector; both endpoints must be able to reach each other.
+services:
+  documentserver:
+    image: onlyoffice/documentserver:10.0.0.1
+    restart: unless-stopped
+    expose: ["80"]
+    environment:
+      JWT_ENABLED: "true"
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_HEADER: Authorization
+    volumes:
+      - onlyoffice-data:/var/www/onlyoffice/Data
+      - onlyoffice-logs:/var/log/onlyoffice
+      - onlyoffice-lib:/var/lib/onlyoffice
+      - onlyoffice-db:/var/lib/postgresql
+      - onlyoffice-rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1/healthcheck || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 30
+      start_period: 120s
+
+volumes:
+  onlyoffice-data:
+  onlyoffice-logs:
+  onlyoffice-lib:
+  onlyoffice-db:
+  onlyoffice-rabbitmq:

@@ -1,0 +1,28 @@
+name: Twenty
+slug: twenty
+version: 1.0.0
+description: Open-source CRM for contacts, companies and sales pipelines.
+category: business
+icon: ./icon.svg
+docs: https://docs.twenty.com/developers/self-host/capabilities/docker-compose
+stateful: true
+min_memory_mb: 2048
+tags: [crm, sales, pipeline, deals, contacts]
+public:
+  - service: server
+    port: 3000
+    health_check_path: /healthz
+inputs:
+  - key: ENCRYPTION_KEY
+    type: secret
+    generate: secret(64)
+    label: Encryption key
+    description: Encrypts stored secrets. Keep it — changing it breaks stored credentials.
+  - key: APP_SECRET
+    type: secret
+    generate: secret(64)
+    label: Application secret
+  - key: POSTGRES_PASSWORD
+    type: secret
+    generate: password(32)
+    label: PostgreSQL password

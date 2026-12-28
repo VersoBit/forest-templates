@@ -1,0 +1,136 @@
+# The entrypoint runs migrations before starting the web process. The job worker waits for login readiness.
+# Preserve the API token pepper when restoring the database.
+services:
+  web:
+    image: netboxcommunity/netbox:v4.7.8
+    restart: unless-stopped
+    expose: ['8080']
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD}
+      SECRET_KEY: ${SECRET_KEY}
+      API_TOKEN_PEPPER_1: ${API_TOKEN_PEPPER_1}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_CACHE_PASSWORD: ${REDIS_CACHE_PASSWORD}
+      DB_HOST: db
+      DB_NAME: netbox
+      DB_USER: netbox
+      REDIS_HOST: redis
+      REDIS_CACHE_HOST: cache
+      REDIS_DATABASE: '0'
+      REDIS_CACHE_DATABASE: '1'
+      ALLOWED_HOSTS: ${{ forest.domain(web) }} 127.0.0.1 localhost
+      CSRF_TRUSTED_ORIGINS: ${{ forest.url(web) }}
+      MEDIA_ROOT: /opt/netbox/netbox/media
+      CORS_ORIGIN_ALLOW_ALL: 'False'
+      SUPERUSER_NAME: admin
+      SUPERUSER_EMAIL: ${ADMIN_EMAIL}
+      SUPERUSER_PASSWORD: ${ADMIN_PASSWORD}
+      SKIP_SUPERUSER: 'false'
+    volumes:
+      - netbox-media:/opt/netbox/netbox/media
+      - netbox-reports:/opt/netbox/netbox/reports
+      - netbox-scripts:/opt/netbox/netbox/scripts
+    user: netbox:root
+    healthcheck:
+      test: [CMD, /opt/netbox/health.sh]
+      interval: 12s
+      timeout: 6s
+      retries: 40
+      start_period: 300s
+
+  worker:
+    image: netboxcommunity/netbox:v4.7.8
+    restart: unless-stopped
+    command: [/opt/netbox/venv/bin/python, /opt/netbox/netbox/manage.py, rqworker]
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD}
+      SECRET_KEY: ${SECRET_KEY}
+      API_TOKEN_PEPPER_1: ${API_TOKEN_PEPPER_1}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_CACHE_PASSWORD: ${REDIS_CACHE_PASSWORD}
+      DB_HOST: db
+      DB_NAME: netbox
+      DB_USER: netbox
+      REDIS_HOST: redis
+      REDIS_CACHE_HOST: cache
+      REDIS_DATABASE: '0'
+      REDIS_CACHE_DATABASE: '1'
+      ALLOWED_HOSTS: ${{ forest.domain(web) }} 127.0.0.1 localhost
+      CSRF_TRUSTED_ORIGINS: ${{ forest.url(web) }}
+      MEDIA_ROOT: /opt/netbox/netbox/media
+      CORS_ORIGIN_ALLOW_ALL: 'False'
+    volumes:
+      - netbox-media:/opt/netbox/netbox/media
+      - netbox-reports:/opt/netbox/netbox/reports
+      - netbox-scripts:/opt/netbox/netbox/scripts
+    user: netbox:root
+    healthcheck:
+      test: [CMD-SHELL, 'ps -aux | grep -q "[r]qworker"']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 40s
+
+  db:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: netbox
+      POSTGRES_DB: netbox
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - netbox-db:/var/lib/postgresql
+    healthcheck:
+      test: [CMD, pg_isready, -U, netbox, -d, netbox]
+      interval: 6s
+      timeout: 6s
+      retries: 15
+      start_period: 20s
+
+  redis:
+    image: valkey/valkey:9.2.2-alpine3.25
+    restart: unless-stopped
+    command: [valkey-server, --appendonly, 'yes', --requirepass, '${REDIS_PASSWORD}']
+    environment:
+      VALKEYCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - netbox-redis:/data
+    healthcheck:
+      test: [CMD-SHELL, valkey-cli ping | grep -q PONG]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 10s
+
+  cache:
+    image: valkey/valkey:9.2.2-alpine3.25
+    restart: unless-stopped
+    command: [valkey-server, --appendonly, 'yes', --requirepass, '${REDIS_CACHE_PASSWORD}']
+    environment:
+      VALKEYCLI_AUTH: ${REDIS_CACHE_PASSWORD}
+    volumes:
+      - netbox-cache:/data
+    healthcheck:
+      test: [CMD-SHELL, valkey-cli ping | grep -q PONG]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 10s
+
+volumes:
+  netbox-media:
+  netbox-reports:
+  netbox-scripts:
+  netbox-db:
+  netbox-redis:
+  netbox-cache:

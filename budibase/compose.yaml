@@ -1,0 +1,28 @@
+# The single-container image runs its own databases, workers and object storage. Back up /data, including its
+# hidden environment file, before any upgrade. Initial startup may take several minutes.
+services:
+  web:
+    image: budibase/budibase:v4.6.0
+    restart: unless-stopped
+    expose: ['80']
+    environment:
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      JWT_SECRET: ${JWT_SECRET}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      COUCHDB_USER: budibase
+      CLUSTER_PORT: '80'
+      BUDIBASE_ENVIRONMENT: PRODUCTION
+    volumes:
+      - budibase-data:/data
+    healthcheck:
+      test: [CMD, /healthcheck.sh]
+      interval: 20s
+      timeout: 20s
+      retries: 18
+      start_period: 300s
+
+volumes:
+  budibase-data:

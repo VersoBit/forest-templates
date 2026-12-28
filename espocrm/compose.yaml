@@ -1,0 +1,69 @@
+# EspoCRM 10 installs and upgrades the database when Apache starts. Share data and customizations only.
+services:
+  web:
+    image: espocrm/espocrm:10.1.10-apache
+    restart: unless-stopped
+    expose: ['80']
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ESPOCRM_DATABASE_PLATFORM: Mysql
+      ESPOCRM_DATABASE_HOST: db
+      ESPOCRM_DATABASE_NAME: espocrm
+      ESPOCRM_DATABASE_USER: espocrm
+      ESPOCRM_DATABASE_PASSWORD: ${DB_PASSWORD}
+      ESPOCRM_ADMIN_USERNAME: admin
+      ESPOCRM_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      ESPOCRM_SITE_URL: ${{ forest.url(web) }}
+    volumes:
+      - espocrm-data:/var/www/html/data
+      - espocrm-custom:/var/www/html/custom
+      - espocrm-client-custom:/var/www/html/client/custom
+    healthcheck:
+      test: ["CMD-SHELL", "bin/command app-check >/dev/null && php -r 'exit(@fsockopen(\"127.0.0.1\",80) ? 0 : 1);'"]
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 95s
+
+  daemon:
+    image: espocrm/espocrm:10.1.10-apache
+    restart: unless-stopped
+    entrypoint: [docker-daemon.sh]
+    depends_on:
+      web:
+        condition: service_healthy
+    volumes:
+      - espocrm-data:/var/www/html/data
+      - espocrm-custom:/var/www/html/custom
+      - espocrm-client-custom:/var/www/html/client/custom
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(str_contains(file_get_contents(\"/proc/1/cmdline\"), \"daemon.php\") ? 0 : 1);"]
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+  db:
+    image: mariadb:11.8.10
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: espocrm
+      MARIADB_USER: espocrm
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+      MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
+    volumes:
+      - espocrm-db:/var/lib/mysql
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+volumes:
+  espocrm-data:
+  espocrm-custom:
+  espocrm-client-custom:
+  espocrm-db:

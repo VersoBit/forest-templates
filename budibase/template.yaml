@@ -1,0 +1,39 @@
+name: Budibase
+slug: budibase
+version: 1.0.0
+description: Build internal tools, approval workflows, forms and dashboards backed by team databases.
+category: automation
+icon: ./icon.svg
+docs: https://docs.budibase.com/docs/docker
+stateful: true
+min_memory_mb: 4096
+tags: [internal tools, low code, procurement, approvals]
+public:
+  - service: web
+    port: 80
+inputs:
+  - key: INTERNAL_API_KEY
+    type: secret
+    generate: hex(64)
+    label: Internal API key
+    description: Create the initial workspace owner on first visit. Keep the generated credentials across redeployments.
+  - key: JWT_SECRET
+    type: secret
+    generate: hex(64)
+    label: Session signing key
+  - key: COUCHDB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: CouchDB password
+  - key: MINIO_ACCESS_KEY
+    type: secret
+    generate: secret(20)
+    label: Object store access key
+  - key: MINIO_SECRET_KEY
+    type: secret
+    generate: secret(40)
+    label: Object store secret
+  - key: REDIS_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Redis password

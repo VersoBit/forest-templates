@@ -1,0 +1,50 @@
+# Forest provides TLS. Set up SMTP before invitations. In the web container, run the documented command as
+# www-data to get a private setup link. Keep it out of shared logs. Back up the GPG and JWT volumes with the
+# database.
+services:
+  web:
+    image: passbolt/passbolt:5.19.0-1-ce
+    restart: unless-stopped
+    expose: ['80']
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_FULL_BASE_URL: ${{ forest.url(web) }}
+      DATASOURCES_DEFAULT_HOST: db
+      DATASOURCES_DEFAULT_USERNAME: passbolt
+      DATASOURCES_DEFAULT_DATABASE: passbolt
+      DATASOURCES_DEFAULT_PASSWORD: ${DB_PASSWORD}
+      PASSBOLT_SSL_FORCE: 'false'
+      PASSBOLT_SECURITY_PROXIES_ACTIVE: 'true'
+    volumes:
+      - passbolt-gpg:/etc/passbolt/gpg
+      - passbolt-jwt:/etc/passbolt/jwt
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, 'http://127.0.0.1:80/healthcheck/status.json']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 90s
+
+  db:
+    image: mariadb:11.8.10
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: passbolt
+      MARIADB_USER: passbolt
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+      MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
+    volumes:
+      - passbolt-db:/var/lib/mysql
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+volumes:
+  passbolt-gpg:
+  passbolt-jwt:
+  passbolt-db:

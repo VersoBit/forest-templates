@@ -1,0 +1,56 @@
+# Based on alextselegidis/easyappointments-docker README compose. The first visitor completes the
+# install wizard at /installation. Send confirmations using an authenticated SMTP relay.
+services:
+  easyappointments:
+    image: alextselegidis/easyappointments:1.6.1
+    restart: unless-stopped
+    expose: ["80"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      BASE_URL: ${{ forest.url(easyappointments) }}
+      LANGUAGE: english
+      DEBUG_MODE: "FALSE"
+      DB_HOST: mysql
+      DB_NAME: easyappointments
+      DB_USERNAME: easyappointments
+      DB_PASSWORD: ${DB_PASSWORD}
+      GOOGLE_SYNC_FEATURE: "FALSE"
+      MAIL_PROTOCOL: smtp
+      MAIL_SMTP_DEBUG: "0"
+      MAIL_SMTP_AUTH: "1"
+      MAIL_SMTP_HOST: ${SMTP_HOST}
+      MAIL_SMTP_USER: ${SMTP_USER}
+      MAIL_SMTP_PASS: ${SMTP_PASSWORD}
+      MAIL_SMTP_CRYPTO: tls
+      MAIL_SMTP_PORT: ${SMTP_PORT}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM}
+      MAIL_FROM_NAME: Easy!Appointments
+      MAIL_REPLY_TO_ADDRESS: ${MAIL_FROM}
+    healthcheck:
+      test: ["CMD", "php", "-r", "$$s = fsockopen(\"127.0.0.1\", 80); if (!$$s) exit(1); fwrite($$s, \"GET / HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n\"); exit(preg_match(\"~^HTTP/\\S+ [23]~\", fgets($$s)) ? 0 : 1);"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  mysql:
+    image: mysql:8.4.7
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: easyappointments
+      MYSQL_USER: easyappointments
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - easyappointments-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  easyappointments-mysql:

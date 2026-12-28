@@ -1,0 +1,14 @@
+name: BentoPDF
+slug: bentopdf
+version: 1.0.0
+description: Merge, redact, convert and sign PDF documents in the browser with a private, self-hosted toolkit.
+category: business
+icon: ./icon.svg
+docs: https://github.com/alam00000/bentopdf
+stateful: false
+min_memory_mb: 128
+tags: [pdf, office, contracts, documents]
+public:
+  - service: web
+    port: 8080
+inputs: []

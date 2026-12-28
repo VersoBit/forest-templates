@@ -46,7 +46,7 @@ services:
       start_period: 30s
 
   plausible_events_db:
-    image: clickhouse/clickhouse-server:26.12.3.7-alpine
+    image: clickhouse/clickhouse-server:26.12.9.19-alpine
     restart: unless-stopped
     environment:
       CLICKHOUSE_SKIP_USER_SETUP: "1"

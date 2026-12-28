@@ -1,0 +1,23 @@
+name: ChiefOnboarding
+slug: chiefonboarding
+version: 1.0.0
+description: Plan employee onboarding with automated task sequences, forms and resources for new hires and managers.
+category: business
+icon: ./icon.svg
+docs: https://docs.chiefonboarding.com/deployment/docker.html
+stateful: true
+min_memory_mb: 1536
+tags: [onboarding, employee, hr, checklists]
+public:
+  - service: web
+    port: 8000
+inputs:
+  - key: SECRET_KEY
+    type: secret
+    generate: secret(64)
+    label: Django signing secret
+    description: Open the setup form immediately and create the first administrator before sharing the site.
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password

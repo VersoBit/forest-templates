@@ -1,0 +1,134 @@
+# The vendor image for 2.5.3 ships for amd64. On both architectures the initializer verifies the upstream release
+# archive, installs its frozen Python lockfile and migrates PostgreSQL. Allow access to GitHub and PyPI on first
+# start. The web and queue processes run unprivileged.
+services:
+  web:
+    image: ghcr.io/astral-sh/uv:python3.13-bookworm-slim@sha256:531f855bda2c73cd6ef67d56b733b357cea384185b3022bd09f05e002cd144ca
+    restart: unless-stopped
+    expose: ['8000']
+    entrypoint: [sh, -ec]
+    command: ['cd /srv/chief/v2.5.3 && exec .venv/bin/gunicorn --bind 0.0.0.0:8000 --workers 2 --worker-tmp-dir /dev/shm back.wsgi:application']
+    depends_on:
+      initialize:
+        condition: service_healthy
+    environment:
+      SECRET_KEY: ${SECRET_KEY}
+      DATABASE_URL: postgresql://chiefonboarding:${DB_PASSWORD}@db:5432/chiefonboarding
+      ALLOWED_HOSTS: ${{ forest.domain(web) }},localhost,127.0.0.1
+      CSRF_TRUSTED_ORIGINS: ${{ forest.url(web) }}
+      BASE_URL: ${{ forest.url(web) }}
+      DEBUG: 'False'
+      HOME: /tmp
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+    volumes:
+      - chiefonboarding-app:/srv/chief:ro
+    user: 1000:1000
+    healthcheck:
+      test: [CMD, python, -c, 'import socket; socket.create_connection(("127.0.0.1", 8000), 3).close()']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+  scheduler:
+    image: ghcr.io/astral-sh/uv:python3.13-bookworm-slim@sha256:531f855bda2c73cd6ef67d56b733b357cea384185b3022bd09f05e002cd144ca
+    restart: unless-stopped
+    entrypoint: [sh, -ec]
+    command: [cd /srv/chief/v2.5.3 && exec .venv/bin/python manage.py qcluster]
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      SECRET_KEY: ${SECRET_KEY}
+      DATABASE_URL: postgresql://chiefonboarding:${DB_PASSWORD}@db:5432/chiefonboarding
+      ALLOWED_HOSTS: ${{ forest.domain(web) }},localhost,127.0.0.1
+      CSRF_TRUSTED_ORIGINS: ${{ forest.url(web) }}
+      BASE_URL: ${{ forest.url(web) }}
+      DEBUG: 'False'
+      HOME: /tmp
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+    volumes:
+      - chiefonboarding-app:/srv/chief:ro
+    user: 1000:1000
+    healthcheck:
+      test: [CMD, python, -c, 'import pathlib,sys; sys.exit(b"qcluster" not in pathlib.Path("/proc/1/cmdline").read_bytes())']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+  initialize:
+    image: ghcr.io/astral-sh/uv:python3.13-bookworm-slim@sha256:531f855bda2c73cd6ef67d56b733b357cea384185b3022bd09f05e002cd144ca
+    restart: unless-stopped
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        rm -f /tmp/forest-ready
+        cd /srv/chief
+        if [ ! -f v2.5.3/.installed ]; then
+            python - <<'PYTHON'
+        import hashlib, io, tarfile, urllib.request
+        with urllib.request.urlopen('https://codeload.github.com/chiefonboarding/ChiefOnboarding/tar.gz/refs/tags/v2.5.3', timeout=90) as response:
+            archive = response.read()
+        if hashlib.sha256(archive).hexdigest() != 'ba9e9464bfd40b367d76e0ce79e23ca2528cdc5144e63461e57352ee8661eb82':
+            raise RuntimeError('Unexpected ChiefOnboarding v2.5.3 archive')
+        with tarfile.open(fileobj=io.BytesIO(archive), mode='r:gz') as source:
+            source.extractall('/tmp/chief', filter='data')
+        PYTHON
+            mkdir -p v2.5.3
+            cp -a /tmp/chief/ChiefOnboarding-2.5.3/back/. v2.5.3/
+            cd v2.5.3
+            uv sync --frozen --no-dev --no-python-downloads
+            .venv/bin/python manage.py collectstatic --no-input
+            chown -R 1000:1000 /srv/chief/v2.5.3
+            touch .installed
+        else
+            cd v2.5.3
+        fi
+        .venv/bin/python manage.py migrate --noinput
+        .venv/bin/python manage.py createcachetable
+        touch /tmp/forest-ready
+        exec sleep infinity
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SECRET_KEY: ${SECRET_KEY}
+      DATABASE_URL: postgresql://chiefonboarding:${DB_PASSWORD}@db:5432/chiefonboarding
+      ALLOWED_HOSTS: ${{ forest.domain(web) }},localhost,127.0.0.1
+      CSRF_TRUSTED_ORIGINS: ${{ forest.url(web) }}
+      BASE_URL: ${{ forest.url(web) }}
+      DEBUG: 'False'
+      HOME: /tmp
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUNBUFFERED: '1'
+    volumes:
+      - chiefonboarding-app:/srv/chief
+    healthcheck:
+      test: [CMD, test, -f, /tmp/forest-ready]
+      interval: 5s
+      timeout: 6s
+      retries: 45
+      start_period: 150s
+
+  db:
+    image: postgres:17.12-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: chiefonboarding
+      POSTGRES_DB: chiefonboarding
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - chiefonboarding-db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, chiefonboarding, -d, chiefonboarding]
+      interval: 6s
+      timeout: 6s
+      retries: 15
+      start_period: 20s
+
+volumes:
+  chiefonboarding-app:
+  chiefonboarding-db:

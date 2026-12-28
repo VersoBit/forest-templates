@@ -1,11 +1,11 @@
-# Based on frappe/frappe_docker pwd.yml with ERPNext v16.64.0 and MariaDB 13.1. Its one-shot jobs (configurator,
+# Based on frappe/frappe_docker pwd.yml with ERPNext v16.64.1 and MariaDB 13.1. Its one-shot jobs (configurator,
 # create-site) run their step and then stay up idle with a healthcheck on a marker: Forest deploys with
 # `docker compose up --wait`, keeps every service restarting unless stopped, and reports an exited container as down.
 # The first start creates the site (3 to 5 minutes); later starts migrate it, so a newer image upgrades it, and set
 # Administrator's password from ADMIN_PASSWORD. An install cut short is dropped and run again on the next start.
 services:
   configurator:
-    image: frappe/erpnext:v16.64.0
+    image: frappe/erpnext:v16.64.1
     restart: unless-stopped
     entrypoint: ["bash", "-c"]
     command:
@@ -34,7 +34,7 @@ services:
       start_period: 30s
 
   create-site:
-    image: frappe/erpnext:v16.64.0
+    image: frappe/erpnext:v16.64.1
     restart: unless-stopped
     entrypoint: ["bash", "-c"]
     command:
@@ -81,7 +81,7 @@ services:
       start_period: 600s
 
   backend:
-    image: frappe/erpnext:v16.64.0
+    image: frappe/erpnext:v16.64.1
     restart: unless-stopped
     depends_on:
       configurator:
@@ -99,7 +99,7 @@ services:
       start_period: 60s
 
   frontend:
-    image: frappe/erpnext:v16.64.0
+    image: frappe/erpnext:v16.64.1
     restart: unless-stopped
     command: ["nginx-entrypoint.sh"]
     expose: ["8080"]
@@ -130,7 +130,7 @@ services:
       start_period: 30s
 
   websocket:
-    image: frappe/erpnext:v16.64.0
+    image: frappe/erpnext:v16.64.1
     restart: unless-stopped
     command: ["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]
     depends_on:
@@ -150,7 +150,7 @@ services:
       start_period: 30s
 
   queue-short:
-    image: frappe/erpnext:v16.64.0
+    image: frappe/erpnext:v16.64.1
     restart: unless-stopped
     command: ["bench", "worker", "--queue", "short,default"]
     depends_on:
@@ -170,7 +170,7 @@ services:
       start_period: 30s
 
   queue-long:
-    image: frappe/erpnext:v16.64.0
+    image: frappe/erpnext:v16.64.1
     restart: unless-stopped
     command: ["bench", "worker", "--queue", "long,default,short"]
     depends_on:
@@ -190,7 +190,7 @@ services:
       start_period: 30s
 
   scheduler:
-    image: frappe/erpnext:v16.64.0
+    image: frappe/erpnext:v16.64.1
     restart: unless-stopped
     command: ["bench", "schedule"]
     depends_on:

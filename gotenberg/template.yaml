@@ -1,0 +1,22 @@
+name: Gotenberg
+slug: gotenberg
+version: 1.0.0
+description: Stateless document conversion API for HTML, Markdown and office files to PDF.
+category: automation
+icon: ./icon.svg
+docs: https://gotenberg.dev/docs
+min_memory_mb: 512
+tags: [pdf, conversion, documents, html, office]
+public:
+  - service: gotenberg
+    port: 3000
+    health_check_path: /health
+inputs:
+  - key: GOTENBERG_USERNAME
+    type: string
+    label: Basic auth username
+    default: gotenberg
+  - key: GOTENBERG_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Basic auth password

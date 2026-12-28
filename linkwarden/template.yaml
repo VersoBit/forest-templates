@@ -1,0 +1,31 @@
+name: Linkwarden
+slug: linkwarden
+version: 1.0.0
+description: Preserve web pages, annotate research and organize team reference libraries with full-text search.
+category: storage
+icon: ./icon.svg
+docs: https://docs.linkwarden.app/self-hosting/setup
+stateful: true
+min_memory_mb: 2048
+tags: [bookmarks, research, web archive, links, collections]
+public:
+  - service: web
+    port: 3000
+inputs:
+  - key: AUTH_SECRET
+    type: secret
+    generate: secret(48)
+    label: Session and API encryption key
+  - key: MEILI_MASTER_KEY
+    type: secret
+    generate: hex(64)
+    label: Search master key
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password
+  - key: DISABLE_REGISTRATION
+    type: boolean
+    default: 'false'
+    label: Disable registration
+    description: Close public registration once your initial account is ready.

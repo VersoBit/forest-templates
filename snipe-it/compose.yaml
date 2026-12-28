@@ -1,0 +1,65 @@
+# Based on grokability/snipe-it docker-compose.yml and .env.docker. The first visitor completes
+# setup at /setup. Keep the application key and the upload volume when restoring from backup.
+services:
+  app:
+    image: snipe/snipe-it:v8.8.7
+    restart: unless-stopped
+    expose: ["80"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_KEY: ${APP_KEY}
+      APP_URL: ${{ forest.url(app) }}
+      APP_TIMEZONE: UTC
+      APP_LOCALE: en-US
+      APP_TRUSTED_PROXIES: "172.16.0.0/12"
+      DB_CONNECTION: mariadb
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_DATABASE: snipeit
+      DB_USERNAME: snipeit
+      DB_PASSWORD: ${DB_PASSWORD}
+      CACHE_DRIVER: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: sync
+      LOG_CHANNEL: stderr
+      MAIL_MAILER: smtp
+      MAIL_HOST: ${SMTP_HOST}
+      MAIL_PORT: ${SMTP_PORT}
+      MAIL_USERNAME: ${SMTP_USER}
+      MAIL_PASSWORD: ${SMTP_PASSWORD}
+      MAIL_FROM_ADDR: ${MAIL_FROM}
+      MAIL_FROM_NAME: Snipe-IT
+      MAIL_ENCRYPTION: tls
+    volumes:
+      - snipeit-storage:/var/lib/snipeit
+    healthcheck:
+      test: ["CMD", "php", "-r", "$$s = fsockopen(\"127.0.0.1\", 80); if (!$$s) exit(1); fwrite($$s, \"GET / HTTP/1.0\\r\\nHost: ${{ forest.domain(app) }}\\r\\n\\r\\n\"); exit(preg_match(\"~^HTTP/\\S+ [23]~\", fgets($$s)) ? 0 : 1);"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+
+  db:
+    image: mariadb:13.1.2
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: snipeit
+      MARIADB_USER: snipeit
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - snipeit-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  snipeit-storage:
+  snipeit-db:

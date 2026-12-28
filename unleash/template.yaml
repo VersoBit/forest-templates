@@ -1,0 +1,23 @@
+name: Unleash
+slug: unleash
+version: 1.0.0
+description: Feature flag server for gradual rollouts and release control.
+category: dev-tools
+icon: ./icon.svg
+docs: https://docs.getunleash.io/deploy/getting-started
+stateful: true
+min_memory_mb: 512
+tags: [feature flags, rollouts, releases, developers]
+public:
+  - service: unleash
+    port: 4242
+    health_check_path: /health
+inputs:
+  - key: ADMIN_PASSWORD
+    type: secret
+    generate: password(24)
+    label: Admin password
+  - key: POSTGRES_PASSWORD
+    type: secret
+    generate: password(32)
+    label: PostgreSQL password

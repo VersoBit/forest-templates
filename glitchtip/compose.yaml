@@ -1,0 +1,52 @@
+# The image migrates the database before starting the web server and the integrated background worker.
+services:
+  glitchtip:
+    image: glitchtip/glitchtip:7.0.3
+    restart: unless-stopped
+    expose: ["8000"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "8000"
+      GLITCHTIP_DOMAIN: ${{ forest.url(glitchtip) }}
+      SECRET_KEY: ${SECRET_KEY}
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@postgres:5432/glitchtip
+      VALKEY_URL: ""
+      ALLOWED_HOSTS: ${{ forest.domain(glitchtip) }},127.0.0.1,localhost
+      DEFAULT_FROM_EMAIL: ${MAIL_FROM}
+      EMAIL_HOST: ${SMTP_HOST}
+      EMAIL_PORT: ${SMTP_PORT}
+      EMAIL_HOST_USER: ${SMTP_USER}
+      EMAIL_HOST_PASSWORD: ${SMTP_PASSWORD}
+      EMAIL_USE_TLS: "True"
+      GLITCHTIP_MAX_EVENT_LIFE_DAYS: "90"
+    volumes:
+      - glitchtip-uploads:/code/uploads
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection((\"127.0.0.1\", 8000), 3).close()"]
+      interval: 20s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+
+  postgres:
+    image: postgres:17.12-alpine
+    command: ["postgres", "-c", "max_locks_per_transaction=512"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: glitchtip
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - glitchtip-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d glitchtip"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  glitchtip-uploads:
+  glitchtip-postgres:

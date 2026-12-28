@@ -1,0 +1,47 @@
+name: Formbricks
+slug: formbricks
+version: 1.0.0
+description: Create in-app and link surveys, capture feedback and explore responses with your team.
+category: analytics
+icon: ./icon.svg
+docs: https://github.com/formbricks/formbricks/blob/6.3.2/docker/docker-compose.yml
+stateful: true
+min_memory_mb: 5120
+tags: [surveys, product feedback, customer experience, nps]
+public:
+  - service: web
+    port: 3000
+    health_check_path: /health/ready
+inputs:
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password
+  - key: SPICEDB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: SpiceDB database password
+  - key: BETTER_AUTH_SECRET
+    type: secret
+    generate: hex(64)
+    label: Sign-in and invitation secret
+  - key: ENCRYPTION_KEY
+    type: secret
+    generate: hex(64)
+    label: Encryption key
+  - key: CRON_SECRET
+    type: secret
+    generate: hex(64)
+    label: Scheduled task secret
+  - key: AUTHZED_TOKEN
+    type: secret
+    generate: hex(64)
+    label: Authorization service token
+  - key: HUB_API_KEY
+    type: secret
+    generate: hex(64)
+    label: Hub API key
+  - key: CUBEJS_API_SECRET
+    type: secret
+    generate: hex(64)
+    label: Analytics signing secret

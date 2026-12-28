@@ -3,7 +3,7 @@
 # gevent port 8072 (only used with workers > 0). The config file is written from the variables on every start.
 services:
   odoo:
-    image: odoo:20.0-20261215
+    image: odoo:20.0-20261223
     restart: unless-stopped
     entrypoint: ["/bin/bash", "-c"]
     # The database credentials go in the config file (0600), not on odoo's argv as the image's entrypoint would
@@ -12,7 +12,7 @@ services:
       - |
         set -e
         umask 077
-        printf '[options]\naddons_path = /mnt/extra-addons\ndata_dir = /var/lib/odoo\nadmin_passwd = %s\ndb_host = db\ndb_port = 5432\ndb_user = odoo\ndb_password = %s\nproxy_mode = True\nworkers = 0\n' "$$ODOO_MASTER_PASSWORD" "$$DB_PASSWORD" > /tmp/odoo.conf
+        printf '[options]\naddons_path = /mnt/extra-addons\ndata_dir = /var/lib/odoo\nadmin_passwd = %s\ndb_host = db\ndb_port = 5432\ndb_user = odoo\ndb_password = %s\nhttp_interface = 0.0.0.0\nproxy_mode = True\nworkers = 0\n' "$$ODOO_MASTER_PASSWORD" "$$DB_PASSWORD" > /tmp/odoo.conf
         wait-for-psql.py --timeout=30
         exec odoo -c /tmp/odoo.conf
     expose: ["8069"]

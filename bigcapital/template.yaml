@@ -1,0 +1,36 @@
+name: Bigcapital
+slug: bigcapital
+version: 1.0.0
+description: Manage company ledgers, receivables, supplier bills, financial reports and invoicing.
+category: business
+icon: ./icon.svg
+docs: https://github.com/bigcapitalhq/bigcapital/blob/v0.25.60/docker-compose.prod.yml
+stateful: true
+min_memory_mb: 4096
+tags: [business accounting, ledger, payables, receivables]
+public:
+  - service: web
+    port: 8080
+    health_check_path: /api/system_db
+inputs:
+  - key: APP_JWT_SECRET
+    type: secret
+    generate: hex(64)
+    label: Application signing secret
+    description: Create your organization before sharing access. The frontend and API use the same public origin.
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password
+  - key: DB_ROOT_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database administrator password
+  - key: STORAGE_ACCESS_KEY
+    type: secret
+    generate: secret(20)
+    label: Object store access key
+  - key: STORAGE_SECRET_KEY
+    type: secret
+    generate: secret(40)
+    label: Object store secret

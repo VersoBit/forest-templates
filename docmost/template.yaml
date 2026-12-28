@@ -1,0 +1,24 @@
+name: Docmost
+slug: docmost
+version: 1.0.0
+description: Collaborative wiki and team docs with real-time editing and spaces.
+category: cms
+icon: ./icon.svg
+docs: https://docmost.com/docs/installation
+stateful: true
+min_memory_mb: 1024
+tags: [wiki, team docs, knowledge base, collaboration, notes]
+public:
+  - service: docmost
+    port: 3000
+    health_check_path: /api/health
+inputs:
+  - key: APP_SECRET
+    type: secret
+    generate: hex(32)
+    label: App secret
+    description: At least 32 characters. Keep it stable across redeploys.
+  - key: POSTGRES_PASSWORD
+    type: secret
+    generate: password(32)
+    label: PostgreSQL password

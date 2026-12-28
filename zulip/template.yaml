@@ -1,0 +1,56 @@
+name: Zulip
+slug: zulip
+version: 1.0.0
+description: Team chat organized by channels and topics so discussions stay searchable.
+category: communication
+icon: ./icon.svg
+docs: https://zulip.readthedocs.io/projects/docker/en/stable/
+stateful: true
+min_memory_mb: 2048
+tags: [chat, messaging, team chat, topics, channels]
+public:
+  - service: zulip
+    port: 80
+    health_check_path: /api/v1/server_settings
+inputs:
+  - key: ADMIN_EMAIL
+    type: email
+    label: Administrator and sender email
+    description: Use an address your mail relay is authorized to send from.
+  - key: ZULIP_SECRET_KEY
+    type: secret
+    generate: secret(64)
+    label: Secret key
+  - key: POSTGRES_PASSWORD
+    type: secret
+    generate: password(32)
+    label: PostgreSQL password
+  - key: MEMCACHED_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Memcached password
+  - key: RABBITMQ_PASSWORD
+    type: secret
+    generate: password(32)
+    label: RabbitMQ password
+  - key: REDIS_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Redis password
+  - key: SMTP_HOST
+    type: string
+    required: true
+    label: Outgoing SMTP host
+    description: Use a working SMTP account with STARTTLS to deliver sign-in and invitation emails.
+  - key: SMTP_PORT
+    type: number
+    default: '587'
+    label: SMTP port
+  - key: SMTP_USER
+    type: string
+    required: true
+    label: SMTP username
+  - key: SMTP_PASSWORD
+    type: secret
+    required: true
+    label: SMTP password

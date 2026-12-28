@@ -1,0 +1,177 @@
+# Based on zulip/docker-zulip compose.yaml. Instead of Docker secrets, a small init service writes
+# the secret files into a named volume mounted at /run/secrets in every service.
+services:
+  secrets:
+    image: alpine:3.23
+    restart: unless-stopped
+    user: "0"
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        rm -f /tmp/ready
+        chmod 755 /run/secrets
+        printf '%s' "$$POSTGRES_PASSWORD" > /run/secrets/zulip__postgres_password
+        printf '%s' "$$MEMCACHED_PASSWORD" > /run/secrets/zulip__memcached_password
+        printf '%s' "$$RABBITMQ_PASSWORD" > /run/secrets/zulip__rabbitmq_password
+        printf '%s' "$$REDIS_PASSWORD" > /run/secrets/zulip__redis_password
+        printf '%s' "$$SECRET_KEY" > /run/secrets/zulip__secret_key
+        printf '%s' "$$SMTP_PASSWORD" > /run/secrets/zulip__email_password
+        chmod 444 /run/secrets/zulip__*
+        touch /tmp/ready
+        exec sleep infinity
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      MEMCACHED_PASSWORD: ${MEMCACHED_PASSWORD}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      SECRET_KEY: ${ZULIP_SECRET_KEY}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+    volumes:
+      - zulip-secrets:/run/secrets
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  database:
+    image: ghcr.io/zulip/zulip-postgresql:18
+    restart: unless-stopped
+    depends_on:
+      secrets:
+        condition: service_healthy
+    environment:
+      POSTGRES_DB: zulip
+      POSTGRES_USER: zulip
+      POSTGRES_PASSWORD_FILE: /run/secrets/zulip__postgres_password
+    volumes:
+      - zulip-postgresql:/var/lib/postgresql
+      - zulip-secrets:/run/secrets:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zulip -d zulip"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  memcached:
+    image: memcached:1.6.47-alpine
+    restart: unless-stopped
+    depends_on:
+      secrets:
+        condition: service_healthy
+    command:
+      - "sh"
+      - "-euc"
+      - |
+        echo 'mech_list: plain' > "$$SASL_CONF_PATH"
+        echo "zulip@$$HOSTNAME:$$(cat $$MEMCACHED_PASSWORD_FILE)" > "$$MEMCACHED_SASL_PWDB"
+        echo "zulip@localhost:$$(cat $$MEMCACHED_PASSWORD_FILE)" >> "$$MEMCACHED_SASL_PWDB"
+        exec memcached -S
+    environment:
+      SASL_CONF_PATH: /home/memcache/memcached.conf
+      MEMCACHED_SASL_PWDB: /home/memcache/memcached-sasl-db
+      MEMCACHED_PASSWORD_FILE: /run/secrets/zulip__memcached_password
+    volumes:
+      - zulip-secrets:/run/secrets:ro
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 11211"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  rabbitmq:
+    image: rabbitmq:4.4.2
+    restart: unless-stopped
+    depends_on:
+      secrets:
+        condition: service_healthy
+    command:
+      - "sh"
+      - "-euc"
+      - |
+        export RABBITMQ_DEFAULT_PASS="$$(cat $$RABBITMQ_PASSWORD_FILE)"
+        echo "default_user = $$RABBITMQ_DEFAULT_USER" >> /etc/rabbitmq/rabbitmq.conf
+        echo "default_pass = $$RABBITMQ_DEFAULT_PASS" >> /etc/rabbitmq/rabbitmq.conf
+        exec docker-entrypoint.sh rabbitmq-server
+    environment:
+      RABBITMQ_DEFAULT_USER: zulip
+      RABBITMQ_PASSWORD_FILE: /run/secrets/zulip__rabbitmq_password
+    volumes:
+      - zulip-rabbitmq:/var/lib/rabbitmq
+      - zulip-secrets:/run/secrets:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  redis:
+    image: redis:8.12.2-alpine
+    restart: unless-stopped
+    depends_on:
+      secrets:
+        condition: service_healthy
+    command:
+      - "sh"
+      - "-euc"
+      - '/usr/local/bin/docker-entrypoint.sh --requirepass "$$(cat $$REDIS_PASSWORD_FILE)"'
+    environment:
+      REDIS_PASSWORD_FILE: /run/secrets/zulip__redis_password
+    volumes:
+      - zulip-redis:/data
+      - zulip-secrets:/run/secrets:ro
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$(cat /run/secrets/zulip__redis_password)\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  zulip:
+    image: ghcr.io/zulip/zulip-server:13.5-0
+    restart: unless-stopped
+    expose: ["80"]
+    depends_on:
+      secrets:
+        condition: service_healthy
+      database:
+        condition: service_healthy
+      memcached:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      SETTING_EXTERNAL_HOST: ${{ forest.domain(zulip) }}
+      SETTING_ZULIP_ADMINISTRATOR: ${ADMIN_EMAIL}
+      SETTING_REMOTE_POSTGRES_HOST: database
+      SETTING_MEMCACHED_LOCATION: memcached:11211
+      SETTING_RABBITMQ_HOST: rabbitmq
+      SETTING_REDIS_HOST: redis
+      TRUST_GATEWAY_IP: "True"
+      SETTING_EMAIL_HOST: ${SMTP_HOST}
+      SETTING_EMAIL_HOST_USER: ${SMTP_USER}
+      SETTING_EMAIL_PORT: ${SMTP_PORT}
+      SETTING_EMAIL_USE_TLS: "True"
+      SETTING_DEFAULT_FROM_EMAIL: ${ADMIN_EMAIL}
+      SETTING_EMAIL_USE_SSL: "False"
+    volumes:
+      - zulip-data:/data
+      - zulip-secrets:/run/secrets:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1/api/v1/server_settings || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 30
+      start_period: 300s
+
+volumes:
+  zulip-secrets:
+  zulip-postgresql:
+  zulip-rabbitmq:
+  zulip-redis:
+  zulip-data:

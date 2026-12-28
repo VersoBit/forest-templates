@@ -1,0 +1,142 @@
+# This uses the upstream v26.12 release archive on a dual-architecture Apache and PHP image. Setup verifies the
+# archive and uses the non-interactive ITFlow installer to close the web wizard. Back up the application tree,
+# encryption configuration and database together. Use the manual release upgrade procedure for archive
+# installations.
+services:
+  web:
+    image: webdevops/php-apache:8.4-alpine@sha256:10fd6aa85020cde99ae9d4e3cef9aee304d7bfed38c72b6cfdd5e7128ec9f9a7
+    restart: unless-stopped
+    expose: ['80']
+    depends_on:
+      setup:
+        condition: service_healthy
+    environment:
+      WEB_DOCUMENT_ROOT: /app
+      PHP_MEMORY_LIMIT: 512M
+      PHP_UPLOAD_MAX_FILESIZE: 500M
+      PHP_POST_MAX_SIZE: 520M
+      PHP_MAX_EXECUTION_TIME: '300'
+    volumes:
+      - itflow-app:/app
+    healthcheck:
+      test: [CMD, php, -r, 'exit(@fsockopen("127.0.0.1",80) ? 0 : 1);']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 65s
+
+  download:
+    image: alpine:3.25.0
+    restart: unless-stopped
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        rm -f /tmp/forest-ready
+        if [ ! -s /app/scripts/setup_cli.php ]; then
+            wget -O /tmp/itflow.tar.gz https://codeload.github.com/itflow-org/itflow/tar.gz/refs/tags/v26.12
+            echo 'b77183c60a5dc5de9d5931870b9bfdd0eda852a27869939b93912170b5eb9b25  /tmp/itflow.tar.gz' | sha256sum -c -
+            tar -xzf /tmp/itflow.tar.gz -C /tmp
+            cp -a /tmp/itflow-26.12/. /app/
+            chown -R 1000:1000 /app
+            rm -rf /tmp/itflow-26.12 /tmp/itflow.tar.gz
+        fi
+        touch /tmp/forest-ready
+        exec sleep infinity
+    volumes:
+      - itflow-app:/app
+    healthcheck:
+      test: [CMD, test, -f, /tmp/forest-ready]
+      interval: 5s
+      timeout: 6s
+      retries: 45
+      start_period: 110s
+
+  setup:
+    image: webdevops/php-apache:8.4-alpine@sha256:10fd6aa85020cde99ae9d4e3cef9aee304d7bfed38c72b6cfdd5e7128ec9f9a7
+    restart: unless-stopped
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        rm -f /tmp/forest-ready
+        cd /app
+        if [ ! -s config.php ]; then
+            php scripts/setup_cli.php --non-interactive
+        fi
+        test -s config.php
+        touch /tmp/forest-ready
+        exec sleep infinity
+    depends_on:
+      download:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    environment:
+      ITFLOW_SETUP_HOST: db
+      ITFLOW_SETUP_DATABASE: itflow
+      ITFLOW_SETUP_USERNAME: itflow
+      ITFLOW_SETUP_PASSWORD: ${DB_PASSWORD}
+      ITFLOW_SETUP_BASE_URL: ${{ forest.domain(web) }}
+      ITFLOW_SETUP_USER_NAME: ${ADMIN_NAME}
+      ITFLOW_SETUP_USER_EMAIL: ${ADMIN_EMAIL}
+      ITFLOW_SETUP_USER_PASSWORD: ${ADMIN_PASSWORD}
+      ITFLOW_SETUP_COMPANY_NAME: ${COMPANY_NAME}
+      ITFLOW_SETUP_COUNTRY: ${COUNTRY}
+      ITFLOW_SETUP_TIMEZONE: ${TIMEZONE}
+      ITFLOW_SETUP_LOCALE: ${LOCALE}
+      ITFLOW_SETUP_CURRENCY: ${CURRENCY}
+    volumes:
+      - itflow-app:/app
+    user: 1000:1000
+    healthcheck:
+      test: [CMD, test, -f, /tmp/forest-ready]
+      interval: 5s
+      timeout: 6s
+      retries: 45
+      start_period: 100s
+
+  jobs:
+    image: webdevops/php-apache:8.4-alpine@sha256:10fd6aa85020cde99ae9d4e3cef9aee304d7bfed38c72b6cfdd5e7128ec9f9a7
+    restart: unless-stopped
+    entrypoint: [sh, -c]
+    command:
+      - |
+        cd /app/cron || exit 1
+        while :; do
+            php cron.php
+            touch /tmp/cron-running
+            sleep 60
+        done
+    depends_on:
+      web:
+        condition: service_healthy
+    volumes:
+      - itflow-app:/app
+    user: 1000:1000
+    healthcheck:
+      test: [CMD, php, -r, 'exit(is_file("/tmp/cron-running") && time() - filemtime("/tmp/cron-running") < 300 ? 0 : 1);']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+  db:
+    image: mariadb:11.8.10
+    restart: unless-stopped
+    command: [--character-set-server=utf8mb4, --collation-server=utf8mb4_unicode_ci]
+    environment:
+      MARIADB_DATABASE: itflow
+      MARIADB_USER: itflow
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+      MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
+    volumes:
+      - itflow-db:/var/lib/mysql
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+volumes:
+  itflow-app:
+  itflow-db:

@@ -1,0 +1,56 @@
+# Based on Shlink's official Docker deployment: API plus PostgreSQL, and a separately versioned
+# management UI. The web client is intentionally not pre-seeded with an API key.
+services:
+  shlink:
+    image: shlinkio/shlink:5.2.1
+    restart: unless-stopped
+    expose: ["8080"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_DRIVER: postgres
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: shlink
+      DB_USER: shlink
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DEFAULT_DOMAIN: ${{ forest.domain(shlink) }}
+      IS_HTTPS_ENABLED: "true"
+      INITIAL_API_KEY: ${INITIAL_API_KEY}
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents(\"http://127.0.0.1:8080/rest/health\") === false ? 1 : 0);"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  shlink-web-client:
+    image: shlinkio/shlink-web-client:4.9.1
+    restart: unless-stopped
+    expose: ["8080"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  postgres:
+    image: postgres:17.9-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: shlink
+      POSTGRES_USER: shlink
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - shlink-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U shlink -d shlink"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  shlink-postgres:

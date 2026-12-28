@@ -1,0 +1,26 @@
+name: Shlink
+slug: shlink
+version: 1.0.0
+description: URL shortener API with branded campaign links, analytics and QR codes.
+category: communication
+icon: ./icon.svg
+docs: https://getshlink.org/documentation/shlink-web-client/pre-configuring-servers/
+stateful: true
+min_memory_mb: 512
+tags: [short links, links, qr codes, redirects, campaigns]
+public:
+  - service: shlink
+    port: 8080
+    health_check_path: /rest/health
+  - service: shlink-web-client
+    port: 8080
+inputs:
+  - key: POSTGRES_PASSWORD
+    type: secret
+    generate: password(32)
+    label: PostgreSQL password
+  - key: INITIAL_API_KEY
+    type: secret
+    generate: secret(48)
+    label: Initial API key
+    description: Open the web client and add your public Shlink API URL and this key. Do not publish the key in the web client configuration.

@@ -1,0 +1,25 @@
+name: Frappe Learning
+slug: frappe-learning
+version: 1.0.0
+description: Create employee training courses, assessments and learning cohorts with progress tracking and certificates.
+category: business
+icon: ./icon.svg
+docs: https://github.com/frappe/lms#production-setup
+stateful: true
+min_memory_mb: 6144
+tags: [lms, employee training, courses, certification]
+public:
+  - service: web
+    port: 8080
+    health_check_path: /api/method/ping
+inputs:
+  - key: ADMIN_PASSWORD
+    type: secret
+    generate: password(24)
+    label: Administrator password
+    description: Sign in as Administrator to complete the setup wizard. The first deployment builds course assets and may take
+      several minutes.
+  - key: DB_ROOT_PASSWORD
+    type: secret
+    generate: password(32)
+    label: MariaDB initialization password

@@ -1,0 +1,56 @@
+# Preserve the application configuration, including security.php, to decrypt survey data after restoring the
+# database. The image can reset the initial administrator password on restart.
+services:
+  web:
+    image: acspri/limesurvey:7.16.0
+    restart: unless-stopped
+    expose: ['80']
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      LIMESURVEY_DB_TYPE: mysql
+      LIMESURVEY_DB_HOST: db
+      LIMESURVEY_DB_NAME: limesurvey
+      LIMESURVEY_DB_USER: limesurvey
+      LIMESURVEY_DB_PASSWORD: ${DB_PASSWORD}
+      LIMESURVEY_ADMIN_USER: admin
+      LIMESURVEY_ADMIN_NAME: Survey administrator
+      LIMESURVEY_ADMIN_EMAIL: ${ADMIN_EMAIL}
+      LIMESURVEY_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      LIMESURVEY_DEBUG: '0'
+    volumes:
+      - limesurvey-config:/var/www/html/application/config
+      - limesurvey-upload:/var/www/html/upload
+      - limesurvey-plugins:/var/www/html/plugins
+      - limesurvey-sessions:/var/lime/sessions
+    healthcheck:
+      test: [CMD, php, -r, 'exit(@fsockopen("127.0.0.1",80) ? 0 : 1);']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 120s
+
+  db:
+    image: mariadb:11.8.10
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: limesurvey
+      MARIADB_USER: limesurvey
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+      MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
+    volumes:
+      - limesurvey-db:/var/lib/mysql
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+volumes:
+  limesurvey-config:
+  limesurvey-upload:
+  limesurvey-plugins:
+  limesurvey-sessions:
+  limesurvey-db:

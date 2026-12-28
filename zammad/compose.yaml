@@ -1,0 +1,252 @@
+# Keep the initial setup wizard private until the administrator is created. All five Zammad roles must use the
+# same release. Only the built-in nginx frontend is routed through Forest. Search stays private on the Compose
+# network.
+services:
+  frontend:
+    image: zammad/zammad:7.3.1
+    restart: unless-stopped
+    expose: ['8080']
+    command: [zammad-nginx]
+    depends_on:
+      zammad-railsserver:
+        condition: service_healthy
+      zammad-websocket:
+        condition: service_healthy
+    environment:
+      POSTGRESQL_DB: zammad
+      POSTGRESQL_HOST: db
+      POSTGRESQL_USER: zammad
+      POSTGRESQL_PASS: ${DB_PASSWORD}
+      POSTGRESQL_PORT: '5432'
+      POSTGRESQL_DB_CREATE: 'false'
+      POSTGRESQL_OPTIONS: ?pool=50
+      MEMCACHE_SERVERS: cache:11211
+      REDIS_URL: redis://redis:6379
+      ELASTICSEARCH_ENABLED: 'true'
+      ELASTICSEARCH_HOST: search
+      ELASTICSEARCH_PORT: '9200'
+      ELASTICSEARCH_SCHEMA: http
+      NGINX_SERVER_SCHEME: https
+      ZAMMAD_HTTP_TYPE: https
+      ZAMMAD_FQDN: ${{ forest.domain(frontend) }}
+      ZAMMAD_WEB_CONCURRENCY: '1'
+    volumes:
+      - zammad-storage:/opt/zammad/storage
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, 'http://127.0.0.1:8080/']
+      interval: 12s
+      timeout: 6s
+      retries: 24
+      start_period: 80s
+
+  initialize:
+    image: zammad/zammad:7.3.1
+    restart: unless-stopped
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        rm -f /tmp/forest-ready
+        /opt/zammad/bin/docker-entrypoint zammad-init
+        touch /tmp/forest-ready
+        exec sleep infinity
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+      search:
+        condition: service_healthy
+    environment:
+      POSTGRESQL_DB: zammad
+      POSTGRESQL_HOST: db
+      POSTGRESQL_USER: zammad
+      POSTGRESQL_PASS: ${DB_PASSWORD}
+      POSTGRESQL_PORT: '5432'
+      POSTGRESQL_DB_CREATE: 'false'
+      POSTGRESQL_OPTIONS: ?pool=50
+      MEMCACHE_SERVERS: cache:11211
+      REDIS_URL: redis://redis:6379
+      ELASTICSEARCH_ENABLED: 'true'
+      ELASTICSEARCH_HOST: search
+      ELASTICSEARCH_PORT: '9200'
+      ELASTICSEARCH_SCHEMA: http
+      NGINX_SERVER_SCHEME: https
+      ZAMMAD_HTTP_TYPE: https
+      ZAMMAD_FQDN: ${{ forest.domain(frontend) }}
+      ZAMMAD_WEB_CONCURRENCY: '1'
+    volumes:
+      - zammad-storage:/opt/zammad/storage
+    healthcheck:
+      test: [CMD, test, -f, /tmp/forest-ready]
+      interval: 5s
+      timeout: 6s
+      retries: 45
+      start_period: 200s
+
+  zammad-railsserver:
+    image: zammad/zammad:7.3.1
+    restart: unless-stopped
+    command: [zammad-railsserver]
+    depends_on:
+      initialize:
+        condition: service_healthy
+    environment:
+      POSTGRESQL_DB: zammad
+      POSTGRESQL_HOST: db
+      POSTGRESQL_USER: zammad
+      POSTGRESQL_PASS: ${DB_PASSWORD}
+      POSTGRESQL_PORT: '5432'
+      POSTGRESQL_DB_CREATE: 'false'
+      POSTGRESQL_OPTIONS: ?pool=50
+      MEMCACHE_SERVERS: cache:11211
+      REDIS_URL: redis://redis:6379
+      ELASTICSEARCH_ENABLED: 'true'
+      ELASTICSEARCH_HOST: search
+      ELASTICSEARCH_PORT: '9200'
+      ELASTICSEARCH_SCHEMA: http
+      NGINX_SERVER_SCHEME: https
+      ZAMMAD_HTTP_TYPE: https
+      ZAMMAD_FQDN: ${{ forest.domain(frontend) }}
+      ZAMMAD_WEB_CONCURRENCY: '1'
+    volumes:
+      - zammad-storage:/opt/zammad/storage
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, 'http://127.0.0.1:3000/']
+      interval: 12s
+      timeout: 6s
+      retries: 24
+      start_period: 80s
+
+  zammad-websocket:
+    image: zammad/zammad:7.3.1
+    restart: unless-stopped
+    command: [zammad-websocket]
+    depends_on:
+      initialize:
+        condition: service_healthy
+    environment:
+      POSTGRESQL_DB: zammad
+      POSTGRESQL_HOST: db
+      POSTGRESQL_USER: zammad
+      POSTGRESQL_PASS: ${DB_PASSWORD}
+      POSTGRESQL_PORT: '5432'
+      POSTGRESQL_DB_CREATE: 'false'
+      POSTGRESQL_OPTIONS: ?pool=50
+      MEMCACHE_SERVERS: cache:11211
+      REDIS_URL: redis://redis:6379
+      ELASTICSEARCH_ENABLED: 'true'
+      ELASTICSEARCH_HOST: search
+      ELASTICSEARCH_PORT: '9200'
+      ELASTICSEARCH_SCHEMA: http
+      NGINX_SERVER_SCHEME: https
+      ZAMMAD_HTTP_TYPE: https
+      ZAMMAD_FQDN: ${{ forest.domain(frontend) }}
+      ZAMMAD_WEB_CONCURRENCY: '1'
+    volumes:
+      - zammad-storage:/opt/zammad/storage
+    healthcheck:
+      test: [CMD, ruby, -rsocket, -e, 'TCPSocket.new("127.0.0.1", 6042).close']
+      interval: 12s
+      timeout: 6s
+      retries: 24
+      start_period: 80s
+
+  scheduler:
+    image: zammad/zammad:7.3.1
+    restart: unless-stopped
+    command: [zammad-scheduler]
+    depends_on:
+      initialize:
+        condition: service_healthy
+    environment:
+      POSTGRESQL_DB: zammad
+      POSTGRESQL_HOST: db
+      POSTGRESQL_USER: zammad
+      POSTGRESQL_PASS: ${DB_PASSWORD}
+      POSTGRESQL_PORT: '5432'
+      POSTGRESQL_DB_CREATE: 'false'
+      POSTGRESQL_OPTIONS: ?pool=50
+      MEMCACHE_SERVERS: cache:11211
+      REDIS_URL: redis://redis:6379
+      ELASTICSEARCH_ENABLED: 'true'
+      ELASTICSEARCH_HOST: search
+      ELASTICSEARCH_PORT: '9200'
+      ELASTICSEARCH_SCHEMA: http
+      NGINX_SERVER_SCHEME: https
+      ZAMMAD_HTTP_TYPE: https
+      ZAMMAD_FQDN: ${{ forest.domain(frontend) }}
+      ZAMMAD_WEB_CONCURRENCY: '1'
+    volumes:
+      - zammad-storage:/opt/zammad/storage
+    healthcheck:
+      test: [CMD-SHELL, 'ruby -e ''exit(File.read(%q{/proc/1/cmdline}).match?(/background-worker|ruby/) ? 0 : 1)''']
+      interval: 12s
+      timeout: 6s
+      retries: 24
+      start_period: 80s
+
+  db:
+    image: postgres:17.12-alpine
+    restart: unless-stopped
+    command: [postgres, -c, max_connections=200]
+    environment:
+      POSTGRES_USER: zammad
+      POSTGRES_DB: zammad
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - zammad-db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, zammad, -d, zammad]
+      interval: 6s
+      timeout: 6s
+      retries: 15
+      start_period: 20s
+
+  redis:
+    image: redis:8.12.2-alpine
+    restart: unless-stopped
+    command: [redis-server, --appendonly, 'yes']
+    volumes:
+      - zammad-redis:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 10s
+
+  cache:
+    image: memcached:1.6.47-alpine
+    restart: unless-stopped
+    command: [memcached, -m, '256']
+    healthcheck:
+      test: [CMD, nc, -z, 127.0.0.1, '11211']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+  search:
+    image: elasticsearch:9.6.0
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: 'false'
+      node.store.allow_mmap: 'false'
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+    volumes:
+      - zammad-search:/usr/share/elasticsearch/data
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, 'http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=2s']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 100s
+
+volumes:
+  zammad-storage:
+  zammad-db:
+  zammad-redis:
+  zammad-search:

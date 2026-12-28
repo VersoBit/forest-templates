@@ -1,0 +1,18 @@
+name: Zammad
+slug: zammad
+version: 1.0.0
+description: Manage support tickets across teams with queues, escalation rules, customer histories and full-text search.
+category: communication
+icon: ./icon.svg
+docs: https://docs.zammad.org/en/latest/install/docker-compose.html
+stateful: true
+min_memory_mb: 6144
+tags: [help desk, ticketing, sla, support, email]
+public:
+  - service: frontend
+    port: 8080
+inputs:
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password

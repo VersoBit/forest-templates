@@ -1,0 +1,40 @@
+# The public origin is used to validate form submissions. Back up the SQLite database on /app/database and keep
+# the application key stable.
+services:
+  web:
+    image: rajnandan1/kener:4.3.10
+    restart: unless-stopped
+    expose: ['3000']
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      KENER_SECRET_KEY: ${KENER_SECRET_KEY}
+      ORIGIN: ${{ forest.url(web) }}
+      PORT: '3000'
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - kener-data:/app/database
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, 'http://127.0.0.1:3000/healthcheck']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 65s
+
+  redis:
+    image: redis:8.12.2-alpine
+    restart: unless-stopped
+    command: [redis-server, --appendonly, 'yes']
+    volumes:
+      - kener-redis:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 10s
+
+volumes:
+  kener-data:
+  kener-redis:

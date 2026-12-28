@@ -1,0 +1,71 @@
+# Runs from the default branch so fork PRs can receive comments. Never check
+# out the PR, download its artifacts or run any of its code with this token.
+name: Report Install Test failure
+on:
+  workflow_run:
+    workflows: [Install Test]
+    types: [completed]
+
+permissions:
+  actions: read
+  pull-requests: write
+
+jobs:
+  comment:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/test.yml' &&
+      (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'timed_out')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Report failed installs on the matching open PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_REF: ${{ github.event.workflow_run.head_branch }}
+        shell: bash
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"
+
+          # Only include known job names, never arbitrary PR text or container logs.
+          failures=$(gh api --paginate "$repo/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" |
+            jq -r --arg url "$url" '
+              .jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out")
+              | [.steps[]? | select(.conclusion == "failure") | .name] as $steps
+              | select((.name | test("^Install Test \\([a-z0-9][a-z0-9-]{0,49}, (amd64|arm64)\\)$")) or
+                       (.name == "Catalog checks" and ($steps | index("Changed templates"))))
+              | (if .conclusion == "timed_out" then "Timed out"
+                 elif .name == "Catalog checks" then "Could not identify the changed templates"
+                 elif $steps | index("Install latest Forest") then "Could not pull Forest"
+                 elif $steps | index("Template Validator") then "Template validation failed"
+                 else "Installation failed" end) as $reason
+              | "- [\(.name)](\($url)/job/\(.id)) — \($reason)"')
+          [[ -n $failures ]] || exit 0
+
+          # workflow_run.pull_requests may be empty for forks. Verify the repository,
+          # branch and current head SHA to avoid commenting on stale or unrelated PRs.
+          pr=$(gh api --paginate --method GET "$repo/pulls" -f state=open -f head="$HEAD_OWNER:$HEAD_REF" |
+            jq -sr --slurpfile event "$GITHUB_EVENT_PATH" '
+              $event[0].workflow_run as $run
+              | [.[][] | select(.head.repo.id == $run.head_repository.id and
+                                .head.ref == $run.head_branch and .head.sha == $run.head_sha)
+                 | .number as $n | select(($run.pull_requests | length) == 0 or
+                                          any($run.pull_requests[]; .number == $n)) | $n]
+              | if length == 1 then .[0] else empty end')
+          [[ -n $pr ]] || { echo "No unique open PR at this revision."; exit 0; }
+
+          marker='<!-- forest-install-test -->'
+          body=$(printf '%s\n**[Install Test](%s) failed** for %s.\n\n%s' "$marker" "$url" "${HEAD_SHA:0:12}" "$failures")
+          existing=$(gh api --paginate "$repo/issues/$pr/comments?per_page=100" |
+            jq -sr --arg marker "$marker" '
+              [.[][] | select(.user.login == "github-actions[bot]" and (.body | startswith($marker))) | .id] | last // empty')
+          if [[ -n $existing ]]; then
+            gh api --silent --method PATCH "$repo/issues/comments/$existing" -f body="$body"
+          else
+            gh api --silent --method POST "$repo/issues/$pr/comments" -f body="$body"
+          fi

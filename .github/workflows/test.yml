@@ -1,78 +1,80 @@
-# Every PR: each changed template is checked with Forest's own code (latest release and its min_forest) and booted.
-name: test
+name: Install Test
 on:
   pull_request:
 
+# PR code and images run with no write token, including for same-repo PRs.
 permissions:
   contents: read
 
+concurrency:
+  group: install-test-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
-  test:
-    name: ${{ matrix.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: test
-            runner: ubuntu-latest
-          - name: test (arm64)
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
+  catalog:
+    name: Catalog checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      templates: ${{ steps.changed.outputs.templates }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Check template update script
-        run: ./scripts/check-template-updates.test.sh
-
-      - name: Check template icon policy
-        run: ./scripts/check-template-icons.test.sh
+      - name: Check template scripts
+        run: |
+          ./scripts/check-template-updates.test.sh
+          ./scripts/check-template-icons.test.sh
+          ./scripts/check-template-install.test.sh
 
       - name: Changed templates
         id: changed
         env:
-          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        shell: bash
         run: |
-          slugs=()
-          while IFS= read -r dir; do
-            if [[ $dir =~ ^[A-Za-z0-9._-]+$ && -f "$dir/template.yaml" ]]; then
-              slugs+=("$dir")
-            fi
-          done < <(git diff --name-only "origin/${BASE_REF}...HEAD" | cut -d/ -f1 | sort -u)
-          if ((${#slugs[@]})); then
-            {
-              echo "found=true"
-              echo "slugs=${slugs[*]}"
-            } >> "$GITHUB_OUTPUT"
-            echo "changed: ${slugs[*]}"
-          else
-            echo "found=false" >> "$GITHUB_OUTPUT"
-            echo "changed: none"
-          fi
+          templates=$(./scripts/changed-templates.sh "$BASE_SHA" | jq -Rsc 'split("\n") | map(select(length > 0))')
+          echo "templates=$templates" >> "$GITHUB_OUTPUT"
+          echo "Changed templates: $templates"
 
-      - name: Check and boot (latest Forest)
-        if: steps.changed.outputs.found == 'true'
-        env:
-          SLUGS: ${{ steps.changed.outputs.slugs }}
-          # Release disk space between stacks on the disposable runner.
-          TEST_REMOVE_IMAGES: "1"
+      - name: Validate the whole catalog when no template changed
+        if: steps.changed.outputs.templates == '[]'
         run: |
-          read -r -a slugs <<< "$SLUGS"
-          ./test "${slugs[@]}"
+          dirs=(*/template.yaml)
+          ./test --static "${dirs[@]%/*}"
 
-      - name: Check against each template's min_forest
-        if: steps.changed.outputs.found == 'true'
-        env:
-          SLUGS: ${{ steps.changed.outputs.slugs }}
-        run: |
-          read -r -a slugs <<< "$SLUGS"
-          ./test --static --forest min "${slugs[@]}"
+  install:
+    needs: catalog
+    if: needs.catalog.outputs.templates != '[]'
+    name: Install Test (${{ matrix.template }}, ${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        template: ${{ fromJSON(needs.catalog.outputs.templates) }}
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      TEMPLATE: ${{ matrix.template }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Check the whole catalog (no template changed)
-        if: steps.changed.outputs.found == 'false'
+      - name: Install latest Forest
+        run: docker pull ghcr.io/versobit/forest-control-plane:latest
+
+      - name: Template Validator
         run: |
-          mapfile -t dirs < <(git ls-files '*/template.yaml' | xargs -n1 dirname)
-          ./test --static "${dirs[@]}"
+          ./test --static "$TEMPLATE"
+          ./test --static --forest min "$TEMPLATE"
+
+      - name: Install in the default environment and verify app health
+        run: ./test --install "$TEMPLATE"

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Check a template with Forest's own code, then boot it on Docker.
 #
-#   ./test <slug>... [--forest <version>|min] [--static] [--keep]
+#   ./test <slug>... [--forest <version>|min] [--static|--install] [--keep]
 #
 #   --forest <v>  the Forest release to check against (default: latest; `min`: each template's min_forest)
 #   --static      only Forest's checks (rules + rendering): no image lookups, no boot
+#   --install     deploy through a fresh Forest control plane and probe its published loopback ports (needs curl)
 #   --keep        leave the stack running after a boot (inspect it, then `docker compose -p tpl-<slug> down -v`)
 #
 # Needs Docker (with Compose v2) and jq. FOREST_CHECKER="php /path/to/control-plane/artisan" uses a local Forest
@@ -67,21 +68,36 @@ icon_ok() {
 
 # Forest's renderer: validation (import + catalog rules), the compose file as deployed, sample inputs, public services.
 render() {
-    local dir=$1 out=$2 version=$3
+    local dir=$1 out=$2 version=$3 input="$work/template"
     if [[ -n ${FOREST_CHECKER:-} ]]; then
         # shellcheck disable=SC2086 # FOREST_CHECKER is a command line
         $FOREST_CHECKER templates:render "$PWD/$dir" --env-file="$out/.env" --public-file="$out/public.json" >"$out/compose.yaml"
     else
-        chmod 0777 "$out" # the image runs as www-data
-        docker run --rm -e CACHE_STORE=array -e DB_DATABASE=:memory: -e SESSION_DRIVER=array -e FOREST_TEMPLATES_URL= \
-            -v "$PWD/$dir:/t:ro" -v "$out:/out" --entrypoint php "$IMAGE:$version" \
-            artisan templates:render /t --env-file=/out/.env --public-file=/out/public.json >"$out/compose.yaml"
+        # The image runs as www-data. Keep the mounts inside a private temporary
+        # directory, including on rootless Docker or checkouts with umask 077.
+        install -d -m 0755 "$input" || return 1
+        install -m 0644 "$dir"/{template.yaml,compose.yaml,icon.svg} "$input/" || return 1
+        chmod 0777 "$out" || return 1
+        local args=(--rm --network none --entrypoint php
+            -e CACHE_STORE=array -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: -e SESSION_DRIVER=array
+            -e FOREST_TEMPLATES_URL= -e FOREST_TEMPLATES_PATH=/catalog
+            -v "$input:/catalog/$dir:ro" -v "$out:/out")
+        if (( install_mode )); then
+            docker run "${args[@]}" -i -e FOREST_TEST_DOMAIN=forest.test -e FOREST_KEK_PATH=/tmp/forest-kek \
+                -e QUEUE_CONNECTION=database -e MAIL_MAILER=array -e BROADCAST_CONNECTION=null \
+                "$IMAGE:$version" -- "$dir" < scripts/install-template.php
+        else
+            docker run "${args[@]}" "$IMAGE:$version" artisan templates:render "/catalog/$dir" \
+                --env-file=/out/.env --public-file=/out/public.json >"$out/compose.yaml"
+        fi
     fi
 }
 
 # Every image pinned, and published for amd64 + arm64 (Forest servers are both).
 images_ok() {
-    local compose=$1 env=$2 image manifest platform ok=0
+    local compose=$1 env=$2 images image manifest platform ok=0
+    images=$(docker compose -f "$compose" --env-file "$env" config --images) || return 1
+    [[ -n $images ]] || return 1
     while read -r image; do
         [[ $inspected == *" $image "* ]] && continue
         inspected+="$image "
@@ -100,29 +116,55 @@ images_ok() {
             jq -e --arg p "$platform" '[.manifests[]?.platform | "\(.os)/\(.architecture)"] | index($p)' <<<"$manifest" >/dev/null \
                 || { echo "  $image: no $platform image" >&2; ok=1; }
         done
-    done < <(docker compose -f "$compose" --env-file "$env" config --images)
+    done <<< "$images"
     return "$ok"
 }
 
+# A declared health endpoint must succeed. A protected home page may challenge
+# anonymous visitors even when every container has passed its health check.
+install_http_ok() {
+    local code=$1 explicit_path=$2
+    [[ $code =~ ^[23][0-9][0-9]$ || ($explicit_path == false && ($code == 401 || $code == 403)) ]]
+}
+
 boot() {
-    local compose=$1 env=$2 public=$3 project=$4 service port path container code
+    local compose=$1 env=$2 public=$3 project=$4 service port path domain explicit_path container code probes
+    probes=$(jq -er '.[] | "\(.service) \(.port) \(.path // "/") \(.domain // "-") \(.path != null)"' "$public") || return 1
+    local stack=(docker compose -p "$project" -f "$compose" --env-file "$env")
     started=1
-    if ! docker compose -p "$project" -f "$compose" --env-file "$env" up -d --quiet-pull --wait --wait-timeout "$TIMEOUT"; then
-        docker compose -p "$project" -f "$compose" --env-file "$env" ps -a >&2 || true
-        docker compose -p "$project" -f "$compose" --env-file "$env" logs --tail 30 >&2 || true
-        echo "  services did not become healthy within ${TIMEOUT}s" >&2
+    if ! "${stack[@]}" up -d --quiet-pull --wait --wait-timeout "$TIMEOUT"; then
+        "${stack[@]}" ps -a >&2 || true
+        "${stack[@]}" logs --tail 30 >&2 || true
+        echo "  Compose failed to start a healthy stack (timeout ${TIMEOUT}s)" >&2
         return 1
     fi
-    while read -r service port path; do
-        container=$(docker compose -p "$project" -f "$compose" --env-file "$env" ps -q "$service")
-        # The service's own network namespace: whatever networks the template defines, 127.0.0.1 is the service.
-        code=$(docker run --rm --network "container:$container" "$CURL" -s -o /dev/null -w '%{http_code}' --max-time 30 "http://127.0.0.1:$port$path" || true)
-        if [[ ! $code =~ ^[1-4][0-9][0-9]$ ]]; then
-            echo "  $service:$port$path answered ${code:-nothing} (want < 500)" >&2
-            return 1
+    # Compose --wait also accepts running containers with a disabled healthcheck.
+    if (( install_mode )) && ! "${stack[@]}" ps --all --format json |
+        jq -es 'flatten | length > 0 and all(.[]; .State == "running" and .Health == "healthy")' >/dev/null; then
+        "${stack[@]}" ps -a >&2 || true
+        echo "  every service must have a passing healthcheck" >&2
+        return 1
+    fi
+    while read -r service port path domain explicit_path; do
+        if (( install_mode )); then
+            # Connect through the port Forest assigned to the service, as the edge would.
+            code=$(curl --noproxy '*' -gsS -o /dev/null -w '%{http_code}' --max-time 30 \
+                -H "Host: $domain" -H 'X-Forwarded-Proto: https' "http://127.0.0.1:$port$path") || return 1
+            if ! install_http_ok "$code" "$explicit_path"; then
+                echo "  $service:$port$path failed its HTTP check ($code)" >&2
+                return 1
+            fi
+        else
+            container=$("${stack[@]}" ps -q "$service") || return 1
+            # The service's own network namespace: whatever networks the template defines, 127.0.0.1 is the service.
+            code=$(docker run --rm --network "container:$container" "$CURL" -gsS -o /dev/null -w '%{http_code}' --max-time 30 "http://127.0.0.1:$port$path") || return 1
+            if [[ ! $code =~ ^[1-4][0-9][0-9]$ ]]; then
+                echo "  $service:$port$path answered ${code:-nothing} (want < 500)" >&2
+                return 1
+            fi
         fi
         echo "  $service:$port$path → $code"
-    done < <(jq -r '.[] | "\(.service) \(.port) \(.path)"' "$public")
+    done <<< "$probes"
 }
 
 cleanup() {
@@ -134,25 +176,30 @@ cleanup() {
         fi
         docker compose -p "$project" -f "$out/compose.yaml" --env-file "$out/.env" "${args[@]}" >/dev/null 2>&1 || true
     fi
-    rm -rf "$out"
+    rm -rf "$work"
 }
 
 main() {
-    forest=latest static=0 keep=0 slugs=()
+    forest=latest static=0 install_mode=0 keep=0 slugs=()
 
     while (($#)); do
         case $1 in
             --forest) forest=${2:?--forest needs a version}; shift 2 ;;
             --static) static=1; shift ;;
+            --install) install_mode=1; shift ;;
             --keep) keep=1; shift ;;
-            -h | --help) sed -n '2,11p' "$0"; exit 0 ;;
+            -h | --help) sed -n '2,13p' "$0"; exit 0 ;;
             -*) echo "unknown option $1" >&2; exit 2 ;;
             *) slugs+=("${1%/}"); shift ;;
         esac
     done
 
     if ((${#slugs[@]} == 0)); then
-        echo "usage: ./test <slug>... [--forest <version>|min] [--static] [--keep]" >&2
+        echo "usage: ./test <slug>... [--forest <version>|min] [--static|--install] [--keep]" >&2
+        exit 2
+    fi
+    if (( install_mode )) && [[ $static == 1 || -n ${FOREST_CHECKER:-} ]]; then
+        echo "--install requires the Forest control-plane image and cannot be used with --static or FOREST_CHECKER" >&2
         exit 2
     fi
 
@@ -160,6 +207,10 @@ main() {
     failed=()
 
     for slug in "${slugs[@]}"; do
+        if [[ ! $slug =~ ^[a-z0-9][a-z0-9-]{0,49}$ || -L $slug || -L $slug/template.yaml || -L $slug/compose.yaml ]]; then
+            fail "expected a valid template directory with no symlinks"
+            continue
+        fi
         if [[ ! -f $slug/template.yaml ]]; then
             fail "no $slug/template.yaml"
             continue
@@ -183,7 +234,9 @@ main() {
             version=v$min
         fi
 
-        out=$(mktemp -d)
+        work=$(mktemp -d)
+        out=$work/stack
+        mkdir "$out"
         project=tpl-$slug
         started=0
         if [[ $keep == 0 ]]; then

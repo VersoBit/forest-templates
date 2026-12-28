@@ -3,8 +3,27 @@
 1. Create `<slug>/template.yaml`, `<slug>/compose.yaml`, and `<slug>/icon.svg`. The format is documented in
    [Forest's COMPOSE_TEMPLATES.md §2](https://github.com/VersoBit/forest/blob/main/docs/COMPOSE_TEMPLATES.md#2-template-format-lane-b);
    the existing templates are good references (`umami` is small, `dify` is large).
-2. Run `./test <slug>` until it passes.
-3. Open a pull request. CI runs the same `./test`.
+2. Run `./test <slug> --static` for quick feedback, then `./test <slug> --install` to simulate a deployment.
+3. Open a pull request. CI discovers changed templates automatically and tests each on amd64 and arm64.
+
+## How CI checks a new app
+
+No CI-specific fields are needed. Forest supplies generated secrets, defaults and sample values for required inputs.
+Each service in `compose.yaml` needs a healthcheck that only passes once the service is ready. After every container
+is healthy, the install test requests each service listed under `public` in `template.yaml`.
+
+For an app with a readiness endpoint, use the existing `health_check_path` field.
+
+```yaml
+public:
+  - service: web
+    port: 8080
+    health_check_path: /ready
+```
+
+An explicit path must return HTTP 2xx or 3xx without credentials. If you omit the path, CI requests `/` and also
+accepts 401 or 403 for protected home pages. Use a dedicated path when `/` can return a generic page before the app
+is ready. Check response content in the Compose healthcheck if status alone is insufficient.
 
 ## What a catalog template needs
 

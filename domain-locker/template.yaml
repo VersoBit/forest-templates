@@ -1,0 +1,23 @@
+name: Domain Locker
+slug: domain-locker
+version: 1.0.0
+description: Track company domains, renewals, DNS records, uptime and TLS certificate expiry from one dashboard.
+category: monitoring
+icon: ./icon.svg
+docs: https://domain-locker.com/about/self-hosting/understanding-the-architecture
+stateful: true
+min_memory_mb: 768
+tags: [domains, renewals, certificates, agency]
+public:
+  - service: web
+    port: 3000
+    health_check_path: /api/health
+inputs:
+  - key: DL_AUTH_PASSWORD
+    type: secret
+    generate: password(24)
+    label: Dashboard password
+  - key: DL_API_KEY
+    type: secret
+    generate: secret(48)
+    label: Internal API key

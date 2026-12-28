@@ -1,0 +1,37 @@
+name: HeyForm CE
+slug: heyform
+version: 1.0.0
+description: Build and publish forms, surveys and intake workflows.
+category: business
+icon: ./icon.svg
+docs: https://github.com/heyform/heyform
+stateful: true
+min_memory_mb: 2048
+tags: [forms, lead capture, intake, surveys, applications]
+public:
+  - service: heyform
+    port: 9157
+inputs:
+  - key: SESSION_KEY
+    type: secret
+    generate: secret(64)
+    label: Session key
+    description: Encrypts login sessions. Keep it stable across redeploys.
+  - key: FORM_ENCRYPTION_KEY
+    type: secret
+    generate: secret(64)
+    label: Form encryption key
+    description: Encrypts stored form configuration. Keep it — changing it breaks existing forms.
+  - key: INTEGRATION_ENCRYPTION_KEY
+    type: secret
+    generate: secret(64)
+    label: Integration encryption key
+    description: Encrypts saved integration credentials.
+  - key: MONGO_PASSWORD
+    type: secret
+    generate: password(32)
+    label: MongoDB password
+  - key: REDIS_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Redis password

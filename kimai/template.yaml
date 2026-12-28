@@ -1,0 +1,32 @@
+name: Kimai
+slug: kimai
+version: 1.0.0
+description: Track billable time against projects and customers, approve timesheets and create invoices.
+category: business
+icon: ./icon.svg
+docs: https://www.kimai.org/documentation/docker-compose.html
+stateful: true
+min_memory_mb: 1024
+tags: [time tracking, timesheets, projects, clients, billing]
+public:
+  - service: web
+    port: 8001
+inputs:
+  - key: ADMIN_EMAIL
+    type: email
+    default: admin@example.com
+    label: Administrator email
+    description: Use an address you control.
+  - key: ADMIN_PASSWORD
+    type: secret
+    generate: password(24)
+    label: Administrator password
+    description: The image creates the admin account once. Future password changes are made in Kimai.
+  - key: APP_SECRET
+    type: secret
+    generate: secret(48)
+    label: Application secret
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password

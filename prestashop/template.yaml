@@ -1,0 +1,30 @@
+name: PrestaShop
+slug: prestashop
+version: 1.0.0
+description: Open-source e-commerce storefront with orders and a back office.
+category: business
+icon: ./icon.svg
+docs: https://devdocs.prestashop-project.org/9/basics/installation/environments/docker/
+stateful: true
+min_memory_mb: 1024
+tags: [store, ecommerce, shop, orders, checkout]
+public:
+  - service: prestashop
+    port: 80
+inputs:
+  - key: ADMIN_EMAIL
+    type: email
+    label: Admin email
+  - key: ADMIN_PASSWORD
+    type: secret
+    generate: password(24)
+    label: Back office password
+    description: After automatic installation, sign in with the administrator email at the back-office URL shown in the install log.
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password
+  - key: DB_ROOT_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database root password

@@ -1,0 +1,38 @@
+name: Plane
+slug: plane
+version: 1.0.0
+description: Project, issue and roadmap tracking with cycles and team workspaces.
+category: business
+icon: ./icon.svg
+docs: https://developers.plane.so/self-hosting/methods/docker-compose
+stateful: true
+min_memory_mb: 4096
+tags: [projects, issues, sprints, roadmap, product management]
+public:
+  - service: proxy
+    port: 80
+inputs:
+  - key: SECRET_KEY
+    type: secret
+    generate: secret(64)
+    label: Application secret key
+  - key: LIVE_SERVER_SECRET_KEY
+    type: secret
+    generate: secret(64)
+    label: Live server secret key
+  - key: POSTGRES_PASSWORD
+    type: secret
+    generate: password(32)
+    label: PostgreSQL password
+  - key: RABBITMQ_PASSWORD
+    type: secret
+    generate: password(32)
+    label: RabbitMQ password
+  - key: MINIO_ACCESS_KEY
+    type: string
+    label: Object storage access key
+    default: plane
+  - key: MINIO_SECRET_KEY
+    type: secret
+    generate: password(32)
+    label: Object storage secret key

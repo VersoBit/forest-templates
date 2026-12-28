@@ -1,0 +1,76 @@
+# MailFlow connects to existing providers over IMAP and SMTP. The official frontend proxies requests to
+# backend:3000 with application TLS turned off behind Forest. Two trusted proxy hops account for the bundled
+# frontend and the Forest route.
+services:
+  web:
+    image: ghcr.io/maathimself/mailflow-frontend:4.8.0
+    restart: unless-stopped
+    expose: ['80']
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      TLS_MODE: 'off'
+    volumes:
+      - mailflow-proxy-data:/data
+      - mailflow-proxy-config:/config
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:2080/healthz']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+  backend:
+    image: ghcr.io/maathimself/mailflow-backend:4.8.0
+    restart: unless-stopped
+    expose: ['3000']
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SESSION_SECRET: ${SESSION_SECRET}
+      DB_PASSWORD: ${DB_PASSWORD}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      DB_USER: mailflow
+      DB_NAME: mailflow
+      DB_HOST: db
+      DB_PORT: '5432'
+      NODE_ENV: production
+      PORT: '3000'
+      APP_URL: ${{ forest.url(web) }}
+      FRONTEND_URL: ${{ forest.url(web) }}
+      TRUST_PROXY_HOPS: '2'
+      FIRST_USER_REGISTRATION: 'true'
+      IMAGE_CACHE_DIR: /var/cache/mailflow/images
+    volumes:
+      - mailflow-cache:/var/cache/mailflow/images
+    stop_grace_period: 30s
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:3000/api/health']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 60s
+
+  db:
+    image: postgres:16.16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mailflow
+      POSTGRES_DB: mailflow
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - mailflow-db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, mailflow, -d, mailflow]
+      interval: 6s
+      timeout: 6s
+      retries: 15
+      start_period: 20s
+
+volumes:
+  mailflow-proxy-data:
+  mailflow-proxy-config:
+  mailflow-cache:
+  mailflow-db:

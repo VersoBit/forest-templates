@@ -1,0 +1,28 @@
+name: OpenProject
+slug: openproject
+version: 1.0.0
+description: Coordinate project schedules, work packages, milestones and team backlogs.
+category: business
+icon: ./icon.svg
+docs: https://www.openproject.org/docs/installation-and-operations/installation/docker-compose/
+stateful: true
+min_memory_mb: 4096
+tags: [projects, dependencies, planning, gantt, work packages]
+public:
+  - service: web
+    port: 8080
+    health_check_path: /health_checks/default
+inputs:
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password
+  - key: SECRET_KEY_BASE
+    type: secret
+    generate: hex(128)
+    label: Rails session secret
+  - key: ADMIN_PASSWORD
+    type: secret
+    generate: password(24)
+    label: Administrator password
+    description: Sign in as admin on first launch and change this password.

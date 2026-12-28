@@ -1,0 +1,26 @@
+name: Invio
+slug: invio
+version: 1.0.0
+description: Prepare client invoices, manage business records and produce PDF invoices from a private web workspace.
+category: business
+icon: ./icon.svg
+docs: https://github.com/kittendevv/invio
+stateful: true
+min_memory_mb: 768
+tags: [quotes, client invoices, estimates, multilingual]
+public:
+  - service: web
+    port: 8000
+inputs:
+  - key: ADMIN_USER
+    type: string
+    default: admin
+    label: Administrator username
+  - key: ADMIN_PASSWORD
+    type: secret
+    generate: password(24)
+    label: Administrator password
+  - key: JWT_SECRET
+    type: secret
+    generate: hex(64)
+    label: Token signing secret

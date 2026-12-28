@@ -1,0 +1,129 @@
+# The slim image runs migrations and seeding before Puma and GoodJob start. Forest supplies HTTPS. Inbound IMAP
+# polling and collaborative editing require additional services.
+services:
+  web:
+    image: openproject/openproject:18.0.3-slim
+    restart: unless-stopped
+    expose: ['8080']
+    command: [./docker/prod/web]
+    depends_on:
+      seeder:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    environment:
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE}
+      OPENPROJECT_HTTPS: 'true'
+      OPENPROJECT_HOST__NAME: ${{ forest.domain(web) }}
+      OPENPROJECT_ADDITIONAL__HOST__NAMES: localhost,127.0.0.1
+      OPENPROJECT_HSTS: 'true'
+      OPENPROJECT_RAILS__CACHE__STORE: memcache
+      OPENPROJECT_CACHE__MEMCACHE__SERVER: cache:11211
+      DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/openproject?pool=20&encoding=unicode&reconnect=true
+      OPENPROJECT_COLLABORATIVE__EDITING__HOCUSPOCUS__URL: ''
+      OPENPROJECT_SEED_ADMIN_USER_PASSWORD: ${ADMIN_PASSWORD}
+      OPENPROJECT_SEED_ADMIN_USER_PASSWORD_RESET: 'true'
+    volumes:
+      - openproject-assets:/var/openproject/assets
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, 'http://127.0.0.1:8080/health_checks/default']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 120s
+
+  seeder:
+    image: openproject/openproject:18.0.3-slim
+    restart: unless-stopped
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        rm -f /tmp/forest-ready
+        ./docker/prod/seeder
+        touch /tmp/forest-ready
+        exec sleep infinity
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    environment:
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE}
+      OPENPROJECT_HTTPS: 'true'
+      OPENPROJECT_HOST__NAME: ${{ forest.domain(web) }}
+      OPENPROJECT_ADDITIONAL__HOST__NAMES: localhost,127.0.0.1
+      OPENPROJECT_HSTS: 'true'
+      OPENPROJECT_RAILS__CACHE__STORE: memcache
+      OPENPROJECT_CACHE__MEMCACHE__SERVER: cache:11211
+      DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/openproject?pool=20&encoding=unicode&reconnect=true
+      OPENPROJECT_COLLABORATIVE__EDITING__HOCUSPOCUS__URL: ''
+      OPENPROJECT_SEED_ADMIN_USER_PASSWORD: ${ADMIN_PASSWORD}
+      OPENPROJECT_SEED_ADMIN_USER_PASSWORD_RESET: 'true'
+    volumes:
+      - openproject-assets:/var/openproject/assets
+    healthcheck:
+      test: [CMD, test, -f, /tmp/forest-ready]
+      interval: 5s
+      timeout: 6s
+      retries: 45
+      start_period: 240s
+
+  worker:
+    image: openproject/openproject:18.0.3-slim
+    restart: unless-stopped
+    command: [./docker/prod/worker]
+    depends_on:
+      seeder:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    environment:
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE}
+      OPENPROJECT_HTTPS: 'true'
+      OPENPROJECT_HOST__NAME: ${{ forest.domain(web) }}
+      OPENPROJECT_ADDITIONAL__HOST__NAMES: localhost,127.0.0.1
+      OPENPROJECT_HSTS: 'true'
+      OPENPROJECT_RAILS__CACHE__STORE: memcache
+      OPENPROJECT_CACHE__MEMCACHE__SERVER: cache:11211
+      DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db:5432/openproject?pool=20&encoding=unicode&reconnect=true
+      OPENPROJECT_COLLABORATIVE__EDITING__HOCUSPOCUS__URL: ''
+      OPENPROJECT_SEED_ADMIN_USER_PASSWORD: ${ADMIN_PASSWORD}
+      OPENPROJECT_SEED_ADMIN_USER_PASSWORD_RESET: 'true'
+    volumes:
+      - openproject-assets:/var/openproject/assets
+    healthcheck:
+      test: [CMD-SHELL, 'ruby -e ''exit(File.read(%q{/proc/1/cmdline}).match?(/good_job|ruby/) ? 0 : 1)''']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 60s
+
+  db:
+    image: openproject/postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: openproject
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - openproject-db:/var/lib/postgresql
+    healthcheck:
+      test: [CMD, pg_isready, -U, postgres, -d, openproject]
+      interval: 6s
+      timeout: 6s
+      retries: 15
+      start_period: 20s
+
+  cache:
+    image: memcached:1.6.44-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD-SHELL, printf 'version\r\n' | nc -w 2 127.0.0.1 11211 | grep -q VERSION]
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+volumes:
+  openproject-assets:
+  openproject-db:

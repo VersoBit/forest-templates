@@ -1,0 +1,13 @@
+# The simple build serves browser tools over HTTP behind Forest TLS. Documents are processed locally in the
+# browser and require no server-side file storage.
+services:
+  web:
+    image: bentopdfteam/bentopdf-simple:2.8.12
+    restart: unless-stopped
+    expose: ['8080']
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8080/']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 10s

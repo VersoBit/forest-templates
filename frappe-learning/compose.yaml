@@ -1,0 +1,289 @@
+# Frappe Learning v16.8.0 uses the dual-architecture Bench image. The first deployment requires GitHub, Python and
+# JavaScript registries. Exact Frappe, Payments and LMS revisions are checked before the production build. The
+# bench, sites and application assets persist together. Maintain the three source pins with the image and allow
+# for the extra memory needed during the first build.
+services:
+  web:
+    image: nginx:1.31.11-alpine
+    restart: unless-stopped
+    expose: ['8080']
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        cat > /etc/nginx/conf.d/default.conf <<'NGINX'
+        server {
+            listen 8080;
+            root /home/frappe/learning/bench/sites;
+            client_max_body_size 100m;
+            resolver 127.0.0.11 valid=20s ipv6=off;
+            set $$upstream backend;
+            set $$events websocket;
+            location /assets/ {
+                try_files $$uri =404;
+            }
+            location /socket.io {
+                proxy_pass http://$$events:9000;
+                proxy_http_version 1.1;
+                proxy_set_header Upgrade $$http_upgrade;
+                proxy_set_header Connection "upgrade";
+                proxy_set_header Host $$host;
+                proxy_set_header X-Frappe-Site-Name learning;
+                proxy_set_header Origin https://$$host;
+                proxy_set_header X-Forwarded-Proto https;
+                proxy_read_timeout 180s;
+            }
+            location ~ ^/protected/(.*) {
+                internal;
+                try_files /learning/$$1 =404;
+            }
+            location / {
+                try_files /learning/public$$uri @frappe;
+            }
+            location @frappe {
+                proxy_pass http://$$upstream:8000;
+                proxy_set_header Host $$host;
+                proxy_set_header X-Frappe-Site-Name learning;
+                proxy_set_header X-Use-X-Accel-Redirect True;
+                proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto https;
+                proxy_read_timeout 125s;
+                proxy_redirect off;
+            }
+        }
+        NGINX
+        exec nginx -g 'daemon off;'
+    depends_on:
+      backend:
+        condition: service_healthy
+      websocket:
+        condition: service_healthy
+    volumes:
+      - frappe-learning-bench:/home/frappe/learning:ro
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8080/api/method/ping']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 60s
+
+  backend:
+    image: frappe/bench:v5.32.0
+    restart: unless-stopped
+    expose: ['8000']
+    entrypoint: [bash, -ec]
+    command: ['cd /home/frappe/learning/bench && exec env/bin/gunicorn --chdir sites --bind 0.0.0.0:8000 --workers 2 --threads
+        4 --timeout 120 frappe.app:application']
+    depends_on:
+      initialize:
+        condition: service_healthy
+    environment:
+      PYENV_VERSION: '3.14'
+      FRAPPE_DOCKER: '1'
+    volumes:
+      - frappe-learning-bench:/home/frappe/learning
+    healthcheck:
+      test: [CMD, bash, -ec, exec 3<>/dev/tcp/127.0.0.1/8000]
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 60s
+
+  websocket:
+    image: frappe/bench:v5.32.0
+    restart: unless-stopped
+    expose: ['9000']
+    entrypoint: [bash, -ec]
+    command: [cd /home/frappe/learning/bench && exec node apps/frappe/socketio.js]
+    depends_on:
+      initialize:
+        condition: service_healthy
+    environment:
+      PYENV_VERSION: '3.14'
+      FRAPPE_DOCKER: '1'
+    volumes:
+      - frappe-learning-bench:/home/frappe/learning
+    healthcheck:
+      test: [CMD, bash, -ec, exec 3<>/dev/tcp/127.0.0.1/9000]
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 60s
+
+  worker:
+    image: frappe/bench:v5.32.0
+    restart: unless-stopped
+    entrypoint: [bash, -ec]
+    command: ['cd /home/frappe/learning/bench && exec bench worker --queue short,default,long']
+    depends_on:
+      initialize:
+        condition: service_healthy
+    environment:
+      PYENV_VERSION: '3.14'
+      FRAPPE_DOCKER: '1'
+    volumes:
+      - frappe-learning-bench:/home/frappe/learning
+    healthcheck:
+      test: [CMD-SHELL, grep -aq worker /proc/1/cmdline && bash -ec "exec 3<>/dev/tcp/queue/6379"]
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 60s
+
+  scheduler:
+    image: frappe/bench:v5.32.0
+    restart: unless-stopped
+    entrypoint: [bash, -ec]
+    command: [cd /home/frappe/learning/bench && exec bench schedule]
+    depends_on:
+      initialize:
+        condition: service_healthy
+    environment:
+      PYENV_VERSION: '3.14'
+      FRAPPE_DOCKER: '1'
+    volumes:
+      - frappe-learning-bench:/home/frappe/learning
+    healthcheck:
+      test: [CMD-SHELL, grep -aq schedule /proc/1/cmdline && bash -ec "exec 3<>/dev/tcp/queue/6379"]
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 60s
+
+  initialize:
+    image: frappe/bench:v5.32.0
+    restart: unless-stopped
+    entrypoint: [bash, -ec]
+    command:
+      - |
+        rm -f /tmp/forest-ready
+        cd /home/frappe/learning
+        if [ ! -f bench/.built-v16.8.0 ]; then
+            if [ ! -d bench/apps/frappe ]; then
+                bench init --frappe-branch v16.68.0 --skip-redis-config-generation --skip-assets --no-backups --no-procfile --no-rollback --ignore-exist bench
+            fi
+            cd bench
+            test "$$(git -C apps/frappe rev-parse HEAD)" = 1e59ebb8121933131de8bea83d58e8e6c80ac43b
+            bench set-config -g db_host db
+            bench set-config -gp db_port 3306
+            bench set-config -g redis_cache redis://cache:6379
+            bench set-config -g redis_queue redis://queue:6379
+            bench set-config -g redis_socketio redis://queue:6379
+            bench set-config -gp socketio_port 9000
+            bench set-config -g webserver_host backend
+            bench set-config -gp webserver_port 8000
+            if [ ! -d apps/payments ]; then
+                bench get-app --branch v16.0.2 --skip-assets https://github.com/frappe/payments
+            fi
+            test "$$(git -C apps/payments rev-parse HEAD)" = b51f7a9887e1182d114598f0b8ab3ff06150ca0e
+            if [ ! -d apps/lms ]; then
+                bench get-app --branch v16.8.0 --skip-assets https://github.com/frappe/lms
+            fi
+            test "$$(git -C apps/lms rev-parse HEAD)" = 85fd526caa8283a18e4a7cf3a2115dba1a88d243
+            bench build --production
+            touch .built-v16.8.0
+        else
+            cd bench
+        fi
+        if [ ! -s sites/learning/site_config.json ]; then
+            bench new-site learning --mariadb-user-host-login-scope='%' --db-root-username root --db-root-password "$$DB_ROOT_PASSWORD" --admin-password "$$ADMIN_PASSWORD" --set-default
+        fi
+        if [ ! -f sites/learning/.installed-v16.8.0 ]; then
+            bench --site learning install-app payments
+            bench --site learning install-app lms
+            touch sites/learning/.installed-v16.8.0
+        else
+            bench --site learning migrate
+        fi
+        bench --site learning set-config host_name "$$PUBLIC_URL"
+        bench --site learning enable-scheduler
+        touch /tmp/forest-ready
+        exec sleep infinity
+    depends_on:
+      permissions:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+      queue:
+        condition: service_healthy
+    environment:
+      PYENV_VERSION: '3.14'
+      FRAPPE_DOCKER: '1'
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      DB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      PUBLIC_URL: ${{ forest.url(web) }}
+    volumes:
+      - frappe-learning-bench:/home/frappe/learning
+    healthcheck:
+      test: [CMD, test, -f, /tmp/forest-ready]
+      interval: 5s
+      timeout: 6s
+      retries: 45
+      start_period: 600s
+
+  permissions:
+    image: alpine:3.25.0
+    restart: unless-stopped
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        rm -f /tmp/forest-ready
+        chown 1000:1000 /home/frappe/learning
+        touch /tmp/forest-ready
+        exec sleep infinity
+    volumes:
+      - frappe-learning-bench:/home/frappe/learning
+    healthcheck:
+      test: [CMD, test, -f, /tmp/forest-ready]
+      interval: 5s
+      timeout: 6s
+      retries: 45
+      start_period: 8s
+
+  db:
+    image: mariadb:11.8.10
+    restart: unless-stopped
+    command: [--character-set-server=utf8mb4, --collation-server=utf8mb4_unicode_ci, --skip-character-set-client-handshake]
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - frappe-learning-db:/var/lib/mysql
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+  cache:
+    image: redis:8.12.2-alpine
+    restart: unless-stopped
+    command: [redis-server, --appendonly, 'yes']
+    volumes:
+      - frappe-learning-cache:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 10s
+
+  queue:
+    image: redis:8.12.2-alpine
+    restart: unless-stopped
+    command: [redis-server, --appendonly, 'yes']
+    volumes:
+      - frappe-learning-queue:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 10s
+
+volumes:
+  frappe-learning-bench:
+  frappe-learning-db:
+  frappe-learning-cache:
+  frappe-learning-queue:

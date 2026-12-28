@@ -1,0 +1,30 @@
+name: Activepieces CE
+slug: activepieces
+version: 1.0.0
+description: No-code workflow automation with webhooks, integrations and AI-ready pieces.
+category: automation
+icon: ./icon.svg
+docs: https://www.activepieces.com/docs/install/options/docker-compose
+stateful: true
+min_memory_mb: 2048
+tags: [workflows, automation, integrations, webhooks, no code]
+public:
+  - service: app
+    port: 80
+inputs:
+  - key: AP_JWT_SECRET
+    type: secret
+    generate: secret(64)
+    label: JWT secret
+  - key: AP_ENCRYPTION_KEY
+    type: secret
+    generate: hex(32)
+    label: Encryption key
+  - key: AP_API_KEY
+    type: secret
+    generate: secret(64)
+    label: API key
+  - key: POSTGRES_PASSWORD
+    type: secret
+    generate: password(32)
+    label: PostgreSQL password

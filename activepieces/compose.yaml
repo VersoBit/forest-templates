@@ -1,0 +1,94 @@
+# Based on activepieces/activepieces docker-compose.yml and .env.example. The app and worker share
+# the cache volume; PostgreSQL (pgvector) and Redis store state.
+services:
+  app:
+    image: ghcr.io/activepieces/activepieces:0.95.0
+    restart: unless-stopped
+    expose: ["80"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment: &activepieces-env
+      AP_CONTAINER_TYPE: APP
+      AP_ENVIRONMENT: prod
+      AP_FRONTEND_URL: ${{ forest.url(app) }}
+      AP_API_KEY: ${AP_API_KEY}
+      AP_ENCRYPTION_KEY: ${AP_ENCRYPTION_KEY}
+      AP_JWT_SECRET: ${AP_JWT_SECRET}
+      AP_EXECUTION_MODE: UNSANDBOXED
+      AP_FLOW_TIMEOUT_SECONDS: "600"
+      AP_POSTGRES_HOST: postgres
+      AP_POSTGRES_PORT: "5432"
+      AP_POSTGRES_DATABASE: activepieces
+      AP_POSTGRES_USERNAME: activepieces
+      AP_POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      AP_REDIS_HOST: redis
+      AP_REDIS_PORT: "6379"
+      AP_TELEMETRY_ENABLED: "false"
+      AP_ENGINE_EXECUTABLE_PATH: dist/packages/engine/main.js
+    volumes:
+      - activepieces-cache:/usr/src/app/cache
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:80/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+
+  worker:
+    image: ghcr.io/activepieces/activepieces:0.95.0
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      <<: *activepieces-env
+      AP_CONTAINER_TYPE: WORKER
+    stop_grace_period: 705s
+    volumes:
+      - activepieces-cache:/usr/src/app/cache
+    healthcheck:
+      test: ["CMD", "node", "-e", "const fs=require('fs');process.exit(fs.readdirSync('/proc').some(p=>{try{return /^\\d+$/.test(p)&&+p!==process.pid&&fs.readFileSync('/proc/'+p+'/cmdline','utf8').includes('/worker/dist/src/bootstrap.js')}catch{return false}})?0:1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  postgres:
+    image: pgvector/pgvector:0.8.0-pg14
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: activepieces
+      POSTGRES_USER: activepieces
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - activepieces-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U activepieces -d activepieces"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  redis:
+    image: redis:8.12.2-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - activepieces-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  activepieces-cache:
+  activepieces-postgres:
+  activepieces-redis:

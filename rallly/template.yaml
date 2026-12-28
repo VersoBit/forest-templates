@@ -1,0 +1,43 @@
+name: Rallly
+slug: rallly
+version: 1.0.0
+description: Find a meeting time that works for a group with availability polls.
+category: business
+icon: ./icon.svg
+docs: https://github.com/lukevella/rallly-selfhosted
+stateful: true
+min_memory_mb: 1024
+tags: [meeting poll, scheduling, polls, availability]
+public:
+  - service: web
+    port: 3000
+inputs:
+  - key: SUPPORT_EMAIL
+    type: email
+    label: Verified sender and support email
+  - key: SECRET_PASSWORD
+    type: secret
+    generate: secret(64)
+    label: Session secret
+    description: At least 32 characters. Keep it stable across redeploys.
+  - key: POSTGRES_PASSWORD
+    type: secret
+    generate: password(32)
+    label: PostgreSQL password
+  - key: SMTP_HOST
+    type: string
+    required: true
+    label: Outgoing SMTP host
+    description: Use a working SMTP account with STARTTLS to deliver sign-in and invitation emails.
+  - key: SMTP_PORT
+    type: number
+    default: '587'
+    label: SMTP port
+  - key: SMTP_USER
+    type: string
+    required: true
+    label: SMTP username
+  - key: SMTP_PASSWORD
+    type: secret
+    required: true
+    label: SMTP password

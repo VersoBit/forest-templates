@@ -39,31 +39,20 @@ jobs:
           echo "templates=$templates" >> "$GITHUB_OUTPUT"
           echo "Changed templates: $templates"
 
-      - name: Validate the whole catalog when no template changed
-        if: steps.changed.outputs.templates == '[]'
-        run: |
-          dirs=(*/template.yaml)
-          ./test --static "${dirs[@]%/*}"
-
-  install:
+  # Separate matrices give each required check its own architecture's result.
+  amd64:
     needs: catalog
     if: needs.catalog.outputs.templates != '[]'
-    name: Install Test (${{ matrix.template }}, ${{ matrix.arch }})
-    strategy:
+    name: Install Test (${{ matrix.template }}, amd64)
+    strategy: &templates
       fail-fast: false
       matrix:
         template: ${{ fromJSON(needs.catalog.outputs.templates) }}
-        arch: [amd64, arm64]
-        include:
-          - arch: amd64
-            runner: ubuntu-latest
-          - arch: arm64
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-latest
     timeout-minutes: 45
-    env:
+    env: &template_env
       TEMPLATE: ${{ matrix.template }}
-    steps:
+    steps: &install_steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -78,3 +67,58 @@ jobs:
 
       - name: Install in the default environment and verify app health
         run: ./test --install "$TEMPLATE"
+
+  arm64:
+    needs: catalog
+    if: needs.catalog.outputs.templates != '[]'
+    name: Install Test (${{ matrix.template }}, arm64)
+    strategy: *templates
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    env: *template_env
+    steps: *install_steps
+
+  # main requires these exact check names. Run even after a failure so a
+  # failed install cannot turn into a skipped (and therefore passing) check.
+  test:
+    name: test
+    needs: [catalog, amd64]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      INSTALL_RESULT: ${{ needs.amd64.result }}
+    steps: &required_steps
+      - name: Require successful catalog and install checks
+        env:
+          CATALOG_RESULT: ${{ needs.catalog.result }}
+          TEMPLATES: ${{ needs.catalog.outputs.templates }}
+        run: |
+          echo "Catalog $CATALOG_RESULT, installs $INSTALL_RESULT"
+          [[ $CATALOG_RESULT == success ]]
+          if [[ $TEMPLATES == '[]' ]]; then
+            [[ $INSTALL_RESULT == skipped ]]
+          else
+            [[ $INSTALL_RESULT == success ]]
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.catalog.outputs.templates == '[]'
+        with:
+          persist-credentials: false
+
+      - name: Validate the whole catalog when no template changed
+        if: needs.catalog.outputs.templates == '[]'
+        run: |
+          dirs=(*/template.yaml)
+          ./test --static "${dirs[@]%/*}"
+
+  test-arm64:
+    name: test (arm64)
+    needs: [catalog, arm64]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    env:
+      INSTALL_RESULT: ${{ needs.arm64.result }}
+    steps: *required_steps

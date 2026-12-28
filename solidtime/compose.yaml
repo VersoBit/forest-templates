@@ -1,0 +1,170 @@
+# Based on solidtime-io/self-hosting-examples 1-docker-with-database. A one-time setup service
+# generates APP_KEY and the Passport key pair into the shared storage volume; each role sources it
+# before starting. The app runs migrations on startup (AUTO_DB_MIGRATE).
+services:
+  setup:
+    image: solidtime/solidtime:0.25.0
+    restart: unless-stopped
+    user: "1000:1000"
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        rm -f /tmp/keys-ready
+        mkdir -p /var/www/html/storage/keys
+        if [ ! -s /var/www/html/storage/keys/solidtime.env ]; then
+          php artisan self-host:generate-keys --format=env > /var/www/html/storage/keys/solidtime.env
+        fi
+        touch /tmp/keys-ready
+        exec sleep infinity
+    volumes:
+      - solidtime-storage:/var/www/html/storage
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/keys-ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  app:
+    image: solidtime/solidtime:0.25.0
+    restart: unless-stopped
+    user: "1000:1000"
+    expose: ["8000"]
+    depends_on:
+      setup:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      gotenberg:
+        condition: service_healthy
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        set -a
+        . /var/www/html/storage/keys/solidtime.env
+        set +a
+        exec start-container
+    environment: &solidtime-env
+      CONTAINER_MODE: http
+      AUTO_DB_MIGRATE: "true"
+      APP_NAME: solidtime
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: ${{ forest.url(app) }}
+      APP_FORCE_HTTPS: "true"
+      TRUSTED_PROXIES: "172.16.0.0/12"
+      APP_ENABLE_REGISTRATION: "on"
+      LOG_CHANNEL: stderr_daily
+      LOG_LEVEL: info
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: solidtime
+      DB_USERNAME: solidtime
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      QUEUE_CONNECTION: database
+      FILESYSTEM_DISK: local
+      PUBLIC_FILESYSTEM_DISK: public
+      GOTENBERG_URL: http://gotenberg:3000
+      MAIL_MAILER: log
+    volumes:
+      - solidtime-storage:/var/www/html/storage
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8000/health-check/up || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 180s
+
+  scheduler:
+    image: solidtime/solidtime:0.25.0
+    restart: unless-stopped
+    user: "1000:1000"
+    depends_on:
+      setup:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        set -a
+        . /var/www/html/storage/keys/solidtime.env
+        set +a
+        exec start-container
+    environment:
+      <<: *solidtime-env
+      CONTAINER_MODE: scheduler
+      AUTO_DB_MIGRATE: "false"
+    volumes:
+      - solidtime-storage:/var/www/html/storage
+    healthcheck:
+      test: ["CMD", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  queue:
+    image: solidtime/solidtime:0.25.0
+    restart: unless-stopped
+    user: "1000:1000"
+    depends_on:
+      setup:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+    entrypoint: ["bash", "-c"]
+    command:
+      - |
+        set -a
+        . /var/www/html/storage/keys/solidtime.env
+        set +a
+        exec start-container
+    environment:
+      <<: *solidtime-env
+      CONTAINER_MODE: worker
+      WORKER_COMMAND: php /var/www/html/artisan queue:work
+      AUTO_DB_MIGRATE: "false"
+    volumes:
+      - solidtime-storage:/var/www/html/storage
+    healthcheck:
+      test: ["CMD", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  postgres:
+    image: postgres:16.16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: solidtime
+      POSTGRES_USER: solidtime
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - solidtime-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U solidtime -d solidtime"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  gotenberg:
+    image: gotenberg/gotenberg:9.17.1
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "--silent", "--fail", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  solidtime-storage:
+  solidtime-postgres:

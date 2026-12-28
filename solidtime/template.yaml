@@ -1,0 +1,19 @@
+name: solidtime
+slug: solidtime
+version: 1.0.0
+description: Time tracking with billable hours, projects, clients and timesheets.
+category: business
+icon: ./icon.svg
+docs: https://docs.solidtime.io/self-hosting/guides/docker
+stateful: true
+min_memory_mb: 2048
+tags: [time tracking, billable hours, timesheets, clients]
+public:
+  - service: app
+    port: 8000
+    health_check_path: /health-check/up
+inputs:
+  - key: POSTGRES_PASSWORD
+    type: secret
+    generate: password(32)
+    label: PostgreSQL password

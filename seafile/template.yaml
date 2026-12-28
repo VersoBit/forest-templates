@@ -1,0 +1,40 @@
+name: Seafile CE
+slug: seafile
+version: 1.0.0
+description: Sync team file libraries, manage sharing links and keep file versions in one private workspace.
+category: storage
+icon: ./icon.svg
+docs: https://manual.seafile.com/13.0/setup/setup_ce_by_docker/
+stateful: true
+min_memory_mb: 2048
+tags: [file sync, sharing, files, libraries, drive]
+public:
+  - service: web
+    port: 80
+    health_check_path: /api2/ping/
+inputs:
+  - key: ADMIN_EMAIL
+    type: email
+    default: admin@example.com
+    label: Administrator email
+    description: Use an address you control.
+  - key: ADMIN_PASSWORD
+    type: secret
+    generate: password(24)
+    label: Administrator password
+  - key: DB_ROOT_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Initial MariaDB root password
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password
+  - key: REDIS_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Redis password
+  - key: JWT_PRIVATE_KEY
+    type: secret
+    generate: hex(64)
+    label: Service token signing key

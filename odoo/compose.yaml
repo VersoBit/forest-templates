@@ -3,7 +3,7 @@
 # gevent port 8072 (only used with workers > 0). The config file is written from the variables on every start.
 services:
   odoo:
-    image: odoo:20.0-20261215
+    image: odoo:20.0-20261223
     restart: unless-stopped
     entrypoint: ["/bin/bash", "-c"]
     # The database credentials go in the config file (0600), not on odoo's argv as the image's entrypoint would

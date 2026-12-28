@@ -1,0 +1,65 @@
+# Based on the official PrestaShop Docker image. Auto-install runs once against the final HTTPS
+# domain. MySQL creates the database, and the shop volume keeps the installation and its configuration.
+services:
+  prestashop:
+    image: prestashop/prestashop:9.2.2-apache
+    restart: unless-stopped
+    expose: ["80"]
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        /tmp/docker_run.sh || {
+          if [ -f /var/www/html/app/config/parameters.php ]; then
+            exec apache2-foreground
+          fi
+          exit 1
+        }
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      PS_DEV_MODE: "0"
+      DB_SERVER: mysql
+      DB_NAME: prestashop
+      DB_USER: prestashop
+      DB_PASSWD: ${DB_PASSWORD}
+      DB_PREFIX: ps_
+      PS_INSTALL_AUTO: "1"
+      PS_ERASE_DB: "0"
+      PS_INSTALL_DB: "0"
+      PS_DOMAIN: ${{ forest.domain(prestashop) }}
+      PS_HANDLE_DYNAMIC_DOMAIN: "0"
+      PS_ENABLE_SSL: "1"
+      PS_LANGUAGE: en
+      PS_COUNTRY: GB
+      ADMIN_MAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWD: ${ADMIN_PASSWORD}
+    volumes:
+      - prestashop-shop:/var/www/html
+    healthcheck:
+      test: ["CMD", "php", "-r", "$$s = fsockopen(\"127.0.0.1\", 80); if (!$$s) exit(1); fwrite($$s, \"GET / HTTP/1.0\\r\\nHost: ${{ forest.domain(prestashop) }}\\r\\n\\r\\n\"); exit(preg_match(\"~^HTTP/\\S+ [23]~\", fgets($$s)) ? 0 : 1);"]
+      interval: 20s
+      timeout: 10s
+      retries: 30
+      start_period: 300s
+
+  mysql:
+    image: mysql:8.4.7
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: prestashop
+      MYSQL_USER: prestashop
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - prestashop-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p\"$$MYSQL_ROOT_PASSWORD\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  prestashop-shop:
+  prestashop-mysql:

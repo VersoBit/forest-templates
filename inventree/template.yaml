@@ -1,0 +1,30 @@
+name: InvenTree
+slug: inventree
+version: 1.0.0
+description: Manage parts, stock levels, suppliers and bills of materials.
+category: business
+icon: ./icon.svg
+docs: https://docs.inventree.org/en/stable/start/docker/
+stateful: true
+min_memory_mb: 2048
+tags: [stock, parts, manufacturing, bom, inventory]
+public:
+  - service: proxy
+    port: 8080
+    health_check_path: /api/system/health/
+inputs:
+  - key: ADMIN_EMAIL
+    type: email
+    label: Admin email
+  - key: ADMIN_USERNAME
+    type: string
+    label: Admin username
+    default: admin
+  - key: ADMIN_PASSWORD
+    type: secret
+    generate: password(24)
+    label: Admin password
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: PostgreSQL password

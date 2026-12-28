@@ -1,0 +1,133 @@
+# Based on penpot/penpot docker/images/docker-compose.yaml (2.20.0). All app images share one
+# release tag; assets live in a named volume shared by frontend, backend and exporter.
+x-penpot-flags: &penpot-flags
+  PENPOT_FLAGS: disable-email-verification
+
+x-penpot-public-uri: &penpot-public-uri
+  PENPOT_PUBLIC_URI: ${{ forest.url(penpot-frontend) }}
+
+x-penpot-secret-key: &penpot-secret-key
+  PENPOT_SECRET_KEY: ${PENPOT_SECRET_KEY}
+
+x-penpot-database: &penpot-database
+  PENPOT_DATABASE_URI: postgresql://penpot-postgres/penpot
+  PENPOT_DATABASE_USERNAME: penpot
+  PENPOT_DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+
+services:
+  penpot-frontend:
+    image: penpotapp/frontend:2.20.0
+    restart: unless-stopped
+    expose: ["8080"]
+    depends_on:
+      penpot-backend:
+        condition: service_healthy
+      penpot-admin-console:
+        condition: service_healthy
+      penpot-exporter:
+        condition: service_healthy
+    volumes:
+      - penpot-assets:/opt/data/assets
+    environment:
+      <<: [*penpot-flags, *penpot-public-uri]
+      PENPOT_ADMIN_CONSOLE_URI: http://penpot-admin-console:3000
+      PENPOT_HTTP_SERVER_MAX_BODY_SIZE: "367001600"
+      PENPOT_HTTP_SERVER_MAX_MULTIPART_BODY_SIZE: "367001600"
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 90s
+
+  penpot-backend:
+    image: penpotapp/backend:2.20.0
+    restart: unless-stopped
+    depends_on:
+      penpot-postgres:
+        condition: service_healthy
+      penpot-valkey:
+        condition: service_healthy
+    volumes:
+      - penpot-assets:/opt/data/assets
+    environment:
+      <<: [*penpot-flags, *penpot-public-uri, *penpot-secret-key, *penpot-database]
+      PENPOT_ADMIN_CONSOLE_URI: http://penpot-admin-console:3000
+      PENPOT_REDIS_URI: redis://penpot-valkey/0
+      PENPOT_OBJECTS_STORAGE_BACKEND: fs
+      PENPOT_OBJECTS_STORAGE_FS_DIRECTORY: /opt/data/assets
+      PENPOT_HTTP_SERVER_MAX_BODY_SIZE: "367001600"
+      PENPOT_HTTP_SERVER_MAX_MULTIPART_BODY_SIZE: "367001600"
+      PENPOT_TELEMETRY_ENABLED: "false"
+    healthcheck:
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/6060"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  penpot-admin-console:
+    image: penpotapp/admin-console:2.20.0
+    restart: unless-stopped
+    depends_on:
+      penpot-postgres:
+        condition: service_healthy
+    environment:
+      <<: [*penpot-public-uri, *penpot-secret-key, *penpot-database]
+      PENPOT_INTERNAL_URI: http://penpot-frontend:8080
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/',r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  penpot-exporter:
+    image: penpotapp/exporter:2.20.0
+    restart: unless-stopped
+    depends_on:
+      penpot-valkey:
+        condition: service_healthy
+    environment:
+      <<: [*penpot-flags, *penpot-secret-key, *penpot-public-uri]
+      PENPOT_INTERNAL_URI: http://penpot-frontend:8080
+      PENPOT_REDIS_URI: redis://penpot-valkey/0
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(6061,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  penpot-postgres:
+    image: postgres:15.15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: penpot
+      POSTGRES_USER: penpot
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - penpot-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U penpot -d penpot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  penpot-valkey:
+    image: valkey/valkey:8.1
+    restart: unless-stopped
+    command: ["valkey-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "volatile-lfu"]
+    volumes:
+      - penpot-valkey:/data
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  penpot-assets:
+  penpot-postgres:
+  penpot-valkey:

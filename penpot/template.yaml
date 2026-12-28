@@ -1,0 +1,23 @@
+name: Penpot
+slug: penpot
+version: 1.0.0
+description: Open-source design and prototyping platform with real-time collaboration.
+category: dev-tools
+icon: ./icon.svg
+docs: https://help.penpot.app/technical-guide/getting-started/docker/
+stateful: true
+min_memory_mb: 2048
+tags: [design, prototyping, ui, collaboration, design system]
+public:
+  - service: penpot-frontend
+    port: 8080
+inputs:
+  - key: PENPOT_SECRET_KEY
+    type: secret
+    generate: secret(64)
+    label: Secret key
+    description: Master key for sessions and invitations. Keep it stable across redeploys.
+  - key: POSTGRES_PASSWORD
+    type: secret
+    generate: password(32)
+    label: PostgreSQL password

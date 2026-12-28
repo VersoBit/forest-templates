@@ -1,0 +1,67 @@
+# Based on the HeyForm self-hosting guide (MongoDB + Redis variant with auth). Uploads live in a
+# named volume; the app performs its own database initialization and migrations on startup.
+services:
+  heyform:
+    image: heyform/community-edition:v3.0.8
+    restart: unless-stopped
+    expose: ["9157"]
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      APP_HOMEPAGE_URL: ${{ forest.url(heyform) }}
+      CORS_ALLOWED_ORIGINS: ${{ forest.url(heyform) }}
+      SESSION_KEY: ${SESSION_KEY}
+      FORM_ENCRYPTION_KEY: ${FORM_ENCRYPTION_KEY}
+      INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY}
+      VERIFY_USER_EMAIL: "false"
+      MONGO_URI: mongodb://heyform:${MONGO_PASSWORD}@mongo:27017/heyform?authSource=admin
+      MONGO_USER: heyform
+      MONGO_PASSWORD: ${MONGO_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    volumes:
+      - heyform-uploads:/app/packages/server/static/upload
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9157/').then(r => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+
+  mongo:
+    image: mongo:8.0.40
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: heyform
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+    volumes:
+      - heyform-mongo:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet -u heyform -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'db.adminCommand(\"ping\").ok' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  redis:
+    image: redis:8.12.2-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - heyform-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  heyform-uploads:
+  heyform-mongo:
+  heyform-redis:

@@ -1,0 +1,77 @@
+# The Seafile CE installer creates the three databases and the application user at first start. Back up the
+# database and shared volume together. Forest terminates HTTPS for the sync client and web UI.
+services:
+  web:
+    image: seafileltd/seafile-mc:13.0.32
+    restart: unless-stopped
+    expose: ['80']
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY}
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      SEAFILE_SERVER_HOSTNAME: ${{ forest.domain(web) }}
+      SEAFILE_SERVER_PROTOCOL: https
+      SEAFILE_MYSQL_DB_HOST: db
+      SEAFILE_MYSQL_DB_PORT: '3306'
+      INIT_SEAFILE_MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      SEAFILE_MYSQL_DB_USER: seafile
+      SEAFILE_MYSQL_DB_PASSWORD: ${DB_PASSWORD}
+      SEAFILE_MYSQL_DB_CCNET_DB_NAME: ccnet_db
+      SEAFILE_MYSQL_DB_SEAFILE_DB_NAME: seafile_db
+      SEAFILE_MYSQL_DB_SEAHUB_DB_NAME: seahub_db
+      INIT_SEAFILE_ADMIN_EMAIL: ${ADMIN_EMAIL}
+      INIT_SEAFILE_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      CACHE_PROVIDER: redis
+      REDIS_HOST: redis
+      REDIS_PORT: '6379'
+      TIME_ZONE: UTC
+      ENABLE_SEADOC: 'false'
+      ENABLE_NOTIFICATION_SERVER: 'false'
+    volumes:
+      - seafile-shared:/shared
+    healthcheck:
+      test: [CMD, python3, -c, 'import urllib.request; urllib.request.urlopen("http://127.0.0.1/api2/ping/", timeout=4).read()']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 100s
+
+  db:
+    image: mariadb:11.8.10
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MARIADB_ROOT_HOST: '%'
+      MARIADB_AUTO_UPGRADE: '1'
+    volumes:
+      - seafile-db:/var/lib/mysql
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 40s
+
+  redis:
+    image: redis:8.12.2-alpine
+    restart: unless-stopped
+    command: [redis-server, --appendonly, 'yes', --requirepass, '${REDIS_PASSWORD}']
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - seafile-redis:/data
+    healthcheck:
+      test: [CMD-SHELL, redis-cli ping | grep -q PONG]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 10s
+
+volumes:
+  seafile-shared:
+  seafile-db:
+  seafile-redis:

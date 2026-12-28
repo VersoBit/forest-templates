@@ -1,0 +1,48 @@
+# The all-in-one image serves /admin and /backend below the same HTTPS origin. Configure an authentication
+# provider and transactional email in the admin console.
+services:
+  web:
+    image: hoppscotch/hoppscotch:2026.11.1
+    restart: unless-stopped
+    expose: ['80']
+    command: [sh, -ec, pnpm exec prisma migrate deploy && exec node /usr/src/app/aio_run.mjs]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY}
+      DATABASE_URL: postgresql://hoppscotch:${DB_PASSWORD}@db:5432/hoppscotch
+      ENABLE_SUBPATH_BASED_ACCESS: 'true'
+      TRUST_PROXY: 'true'
+      VITE_BASE_URL: ${{ forest.url(web) }}
+      VITE_SHORTCODE_BASE_URL: ${{ forest.url(web) }}
+      VITE_ADMIN_URL: ${{ forest.url(web) }}/admin
+      VITE_BACKEND_GQL_URL: ${{ forest.url(web) }}/backend/graphql
+      VITE_BACKEND_WS_URL: wss://${{ forest.domain(web) }}/backend/graphql
+      VITE_BACKEND_API_URL: ${{ forest.url(web) }}/backend/v1
+      WHITELISTED_ORIGINS: ${{ forest.url(web) }},app://localhost_3200,app://hoppscotch
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, 'http://127.0.0.1:80/']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 80s
+
+  db:
+    image: postgres:17.12-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: hoppscotch
+      POSTGRES_DB: hoppscotch
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - hoppscotch-db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, hoppscotch, -d, hoppscotch]
+      interval: 6s
+      timeout: 6s
+      retries: 15
+      start_period: 20s
+
+volumes:
+  hoppscotch-db:

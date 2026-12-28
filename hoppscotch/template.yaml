@@ -1,0 +1,23 @@
+name: Hoppscotch CE
+slug: hoppscotch
+version: 1.0.0
+description: Develop and document APIs with shared requests, collections, environments and test scripts.
+category: dev-tools
+icon: ./icon.svg
+docs: https://docs.hoppscotch.io/documentation/self-host/getting-started
+stateful: true
+min_memory_mb: 1536
+tags: [api testing, rest, graphql, collections, developer tools]
+public:
+  - service: web
+    port: 80
+inputs:
+  - key: DATA_ENCRYPTION_KEY
+    type: secret
+    generate: secret(32)
+    label: Data encryption key
+    description: Keep this key for the life of the database. Complete /admin setup before granting access.
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password

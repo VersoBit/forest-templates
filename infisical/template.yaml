@@ -1,0 +1,33 @@
+name: Infisical
+slug: infisical
+version: 1.0.0
+description: Manage application secrets, access policies and credentials for projects and deployment environments.
+category: dev-tools
+icon: ./icon.svg
+docs: https://infisical.com/docs/self-hosting/deployment-options/docker-compose
+stateful: true
+min_memory_mb: 2048
+tags: [secrets, environment variables, developer tools, credentials]
+public:
+  - service: web
+    port: 8080
+    health_check_path: /api/status
+inputs:
+  - key: INSTANCE_SETUP_TOKEN
+    type: secret
+    generate: hex(32)
+    label: First administrator setup token
+    description: Enter this token on the initial setup page to create the super administrator.
+  - key: ENCRYPTION_SEED
+    type: secret
+    generate: hex(64)
+    label: Platform encryption seed
+    description: Keep an independent backup. Losing or changing this seed makes stored secrets unreadable.
+  - key: AUTH_SEED
+    type: secret
+    generate: hex(64)
+    label: Session signing seed
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password

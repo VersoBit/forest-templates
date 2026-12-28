@@ -1,0 +1,24 @@
+name: DocuSeal
+slug: docuseal
+version: 1.0.0
+description: Send agreements for e-signature and keep the signed PDFs.
+category: business
+icon: ./icon.svg
+docs: https://github.com/docusealco/docuseal/blob/3.4.4/docker-compose.yml
+stateful: true
+min_memory_mb: 1024
+tags: [e-signature, esign, contracts, signature, pdf]
+public:
+  - service: app
+    port: 3000
+    health_check_path: /up
+inputs:
+  - key: SECRET_KEY_BASE
+    type: secret
+    generate: secret(64)
+    label: Rails secret key
+    description: Signs sessions and encrypted fields. Keep it stable across redeploys.
+  - key: POSTGRES_PASSWORD
+    type: secret
+    generate: password(32)
+    label: PostgreSQL password

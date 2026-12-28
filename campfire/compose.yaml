@@ -1,0 +1,41 @@
+# Forest terminates HTTPS. Generate a matching pair of Web Push keys once with Campfire’s installed web_push gem.
+# Preserve the entire storage volume, including the VAPID key pair, SQLite database and attachments.
+services:
+  web:
+    image: ghcr.io/basecamp/once-campfire:1.11.0
+    restart: unless-stopped
+    expose: ['80']
+    entrypoint: [ruby, -e]
+    command:
+      - |
+        require "bundler/setup"
+        require "web_push"
+        require "json"
+
+        path = "/rails/storage/.vapid.json"
+        unless File.file?(path)
+          keys = WebPush.generate_key
+          File.open(path + ".tmp", "w", 0600) do |file|
+            file.write(JSON.generate(private: keys.private_key, public: keys.public_key))
+          end
+          File.rename(path + ".tmp", path)
+        end
+        keys = JSON.parse(File.read(path))
+        ENV["VAPID_PRIVATE_KEY"] = keys.fetch("private")
+        ENV["VAPID_PUBLIC_KEY"] = keys.fetch("public")
+        exec "bin/boot"
+    environment:
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE}
+      DISABLE_SSL: 'true'
+      BASE_URL: ${{ forest.url(web) }}
+    volumes:
+      - campfire-storage:/rails/storage
+    healthcheck:
+      test: [CMD, ruby, -rsocket, -e, 'TCPSocket.new("127.0.0.1", 80).close']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 80s
+
+volumes:
+  campfire-storage:

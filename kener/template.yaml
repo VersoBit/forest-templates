@@ -1,0 +1,20 @@
+name: Kener
+slug: kener
+version: 1.0.0
+description: Publish service uptime and maintenance windows, monitor endpoints and communicate incidents to customers.
+category: monitoring
+icon: ./icon.svg
+docs: https://kener.ing/docs
+stateful: true
+min_memory_mb: 768
+tags: [status page, incident updates, maintenance, subscribers]
+public:
+  - service: web
+    port: 3000
+    health_check_path: /healthcheck
+inputs:
+  - key: KENER_SECRET_KEY
+    type: secret
+    generate: secret(64)
+    label: Application signing secret
+    description: Visit /manage to create the first administrator before opening the status page to customers.

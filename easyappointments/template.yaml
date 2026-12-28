@@ -1,0 +1,43 @@
+name: Easy!Appointments
+slug: easyappointments
+version: 1.0.0
+description: Let customers book available staff and time slots online.
+category: business
+icon: ./icon.svg
+docs: https://github.com/alextselegidis/easyappointments-docker
+stateful: true
+min_memory_mb: 512
+tags: [booking, appointments, scheduling, calendar]
+public:
+  - service: easyappointments
+    port: 80
+inputs:
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password
+  - key: DB_ROOT_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database root password
+  - key: MAIL_FROM
+    type: email
+    required: true
+    label: Verified sender address
+  - key: SMTP_HOST
+    type: string
+    required: true
+    label: Outgoing SMTP host
+    description: Use a working SMTP account with STARTTLS to deliver sign-in and invitation emails.
+  - key: SMTP_PORT
+    type: number
+    default: '587'
+    label: SMTP port
+  - key: SMTP_USER
+    type: string
+    required: true
+    label: SMTP username
+  - key: SMTP_PASSWORD
+    type: secret
+    required: true
+    label: SMTP password

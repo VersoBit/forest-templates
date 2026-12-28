@@ -1,0 +1,65 @@
+name: Documenso
+slug: documenso
+version: 1.0.0
+description: Request electronic signatures, track approvals and retain signed business documents.
+category: business
+icon: ./icon.svg
+docs: https://docs.documenso.com/docs/self-hosting/deployment/docker-compose
+stateful: true
+min_memory_mb: 2048
+tags: [e-signature, signing, contracts, pdf, documents]
+public:
+  - service: web
+    port: 3000
+    health_check_path: /api/health
+inputs:
+  - key: SIGNING_CERTIFICATE
+    type: secret
+    required: true
+    label: PKCS#12 signing certificate
+    description: Paste the single-line base64 encoding of your .p12 file, including its private key.
+  - key: SIGNING_PASSPHRASE
+    type: secret
+    required: true
+    label: Signing certificate password
+  - key: MAIL_FROM
+    type: email
+    required: true
+    label: Verified sender email
+  - key: SMTP_HOST
+    type: string
+    required: true
+    label: SMTP host
+  - key: SMTP_PORT
+    type: number
+    default: '587'
+    label: SMTP port
+  - key: SMTP_USERNAME
+    type: string
+    required: true
+    label: SMTP username
+  - key: SMTP_PASSWORD
+    type: secret
+    required: true
+    label: SMTP password
+  - key: DISABLE_SIGNUP
+    type: boolean
+    default: 'false'
+    label: Disable new accounts
+    description: Enable after creating your account.
+  - key: NEXTAUTH_SECRET
+    type: secret
+    generate: hex(64)
+    label: Session signing secret
+  - key: NEXT_PRIVATE_ENCRYPTION_KEY
+    type: secret
+    generate: hex(64)
+    label: Primary encryption key
+  - key: NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY
+    type: secret
+    generate: hex(64)
+    label: Secondary encryption key
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password

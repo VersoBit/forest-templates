@@ -1,0 +1,56 @@
+# Uses the supported base64 signing input, so no host certificate mount is needed. Supply your own certificate and
+# outbound mail account. Documents are stored in PostgreSQL.
+services:
+  web:
+    image: documenso/documenso:v2.23.1
+    restart: unless-stopped
+    expose: ['3000']
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
+      NEXT_PRIVATE_ENCRYPTION_KEY: ${NEXT_PRIVATE_ENCRYPTION_KEY}
+      NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY: ${NEXT_PRIVATE_ENCRYPTION_SECONDARY_KEY}
+      PORT: '3000'
+      NEXT_PUBLIC_WEBAPP_URL: ${{ forest.url(web) }}
+      NEXT_PRIVATE_INTERNAL_WEBAPP_URL: http://127.0.0.1:3000
+      NEXT_PRIVATE_DATABASE_URL: postgresql://documenso:${DB_PASSWORD}@db:5432/documenso
+      NEXT_PRIVATE_DIRECT_DATABASE_URL: postgresql://documenso:${DB_PASSWORD}@db:5432/documenso
+      NEXT_PUBLIC_UPLOAD_TRANSPORT: database
+      NEXT_PRIVATE_SIGNING_TRANSPORT: local
+      NEXT_PRIVATE_SIGNING_LOCAL_FILE_CONTENTS: ${SIGNING_CERTIFICATE}
+      NEXT_PRIVATE_SIGNING_PASSPHRASE: ${SIGNING_PASSPHRASE}
+      NEXT_PUBLIC_DISABLE_SIGNUP: ${DISABLE_SIGNUP}
+      NEXT_PRIVATE_SMTP_TRANSPORT: smtp-auth
+      NEXT_PRIVATE_SMTP_FROM_NAME: Documenso
+      NEXT_PRIVATE_SMTP_FROM_ADDRESS: ${MAIL_FROM}
+      NEXT_PRIVATE_SMTP_HOST: ${SMTP_HOST}
+      NEXT_PRIVATE_SMTP_PORT: ${SMTP_PORT}
+      NEXT_PRIVATE_SMTP_USERNAME: ${SMTP_USERNAME}
+      NEXT_PRIVATE_SMTP_PASSWORD: ${SMTP_PASSWORD}
+    healthcheck:
+      test: [CMD, node, -e, 'require(''http'').get(''http://127.0.0.1:3000/api/health'',r=>process.exit(r.statusCode<500?0:1)).on(''error'',()=>process.exit(1))']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 95s
+
+  db:
+    image: postgres:17.12-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: documenso
+      POSTGRES_DB: documenso
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - documenso-db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, documenso, -d, documenso]
+      interval: 6s
+      timeout: 6s
+      retries: 15
+      start_period: 20s
+
+volumes:
+  documenso-db:

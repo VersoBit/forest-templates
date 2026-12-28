@@ -1,0 +1,18 @@
+# Finish the installation wizard immediately after deploying. Select the built-in SQLite database, enter the
+# Forest HTTPS URL and create an administrator. Back up /data for the database, configuration and uploads.
+services:
+  web:
+    image: apache/answer:2.0.4
+    restart: unless-stopped
+    expose: ['80']
+    volumes:
+      - answer-data:/data
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, 'http://127.0.0.1:80/']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+volumes:
+  answer-data:

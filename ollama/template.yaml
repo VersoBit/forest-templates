@@ -3,7 +3,7 @@ slug: ollama
 version: 1.0.1
 description: Run open LLMs (Llama, Qwen, Mistral…) on your server with a ChatGPT-style interface.
 category: ai
-icon: ollama
+icon: ./icon.svg
 docs: https://docs.openwebui.com
 stateful: true
 min_memory_mb: 4096

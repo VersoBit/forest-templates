@@ -3,7 +3,7 @@ slug: meilisearch
 version: 1.0.1
 description: Lightning-fast, typo-tolerant search engine with a REST API and hybrid (AI) search.
 category: databases
-icon: meilisearch
+icon: ./icon.svg
 docs: https://www.meilisearch.com/docs/learn/self_hosted/configure_meilisearch_at_launch
 stateful: true
 min_memory_mb: 512

@@ -28,6 +28,9 @@ jobs:
       - name: Check template update script
         run: ./scripts/check-template-updates.test.sh
 
+      - name: Check template icon policy
+        run: ./scripts/check-template-icons.test.sh
+
       - name: Changed templates
         id: changed
         env:

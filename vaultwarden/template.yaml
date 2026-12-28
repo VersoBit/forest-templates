@@ -3,7 +3,7 @@ slug: vaultwarden
 version: 1.0.2
 description: Lightweight Bitwarden-compatible password manager server; works with all Bitwarden apps.
 category: dev-tools
-icon: vaultwarden
+icon: ./icon.svg
 docs: https://github.com/dani-garcia/vaultwarden/wiki
 stateful: true
 min_memory_mb: 128

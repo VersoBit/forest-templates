@@ -3,7 +3,7 @@ slug: adminer
 version: 1.0.2
 description: Database manager in one page for PostgreSQL, MySQL, MariaDB, SQLite and more.
 category: databases
-icon: adminer
+icon: ./icon.svg
 docs: https://www.adminer.org
 stateful: false
 min_memory_mb: 64

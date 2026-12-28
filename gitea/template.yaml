@@ -3,7 +3,7 @@ slug: gitea
 version: 1.0.2
 description: Lightweight self-hosted Git service with pull requests, issues, packages and Actions.
 category: dev-tools
-icon: gitea
+icon: ./icon.svg
 docs: https://docs.gitea.com/installation/install-with-docker
 stateful: true
 min_memory_mb: 512

@@ -3,7 +3,7 @@ slug: nats
 version: 1.0.1
 description: Lightweight messaging with durable streams and work queues (JetStream), plus a monitoring page.
 category: databases
-icon: nats
+icon: ./icon.svg
 docs: https://docs.nats.io
 stateful: true
 min_memory_mb: 256

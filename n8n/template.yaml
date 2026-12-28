@@ -3,7 +3,7 @@ slug: n8n
 version: 1.0.3
 description: Workflow automation with 400+ integrations, code when you need it and AI agents.
 category: automation
-icon: n8n
+icon: ./icon.svg
 docs: https://docs.n8n.io/hosting/
 stateful: true
 min_memory_mb: 512

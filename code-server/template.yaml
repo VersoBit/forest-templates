@@ -3,7 +3,7 @@ slug: code-server
 version: 1.0.1
 description: VS Code in the browser, running on your server behind a password.
 category: dev-tools
-icon: coder
+icon: ./icon.svg
 docs: https://coder.com/docs/code-server
 stateful: true
 min_memory_mb: 1024

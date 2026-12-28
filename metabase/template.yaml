@@ -3,7 +3,7 @@ slug: metabase
 version: 1.0.2
 description: Business intelligence and dashboards anyone on your team can use, with PostgreSQL as its app database.
 category: analytics
-icon: metabase
+icon: ./icon.svg
 docs: https://www.metabase.com/docs/latest/installation-and-operation/running-metabase-on-docker
 stateful: true
 min_memory_mb: 2048

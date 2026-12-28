@@ -3,7 +3,7 @@ slug: bookstack
 version: 1.0.3
 description: Simple wiki and documentation platform organised into shelves, books and pages.
 category: cms
-icon: bookstack
+icon: ./icon.svg
 docs: https://www.bookstackapp.com/docs/
 stateful: true
 min_memory_mb: 512

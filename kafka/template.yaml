@@ -3,7 +3,7 @@ slug: kafka
 version: 1.0.2
 description: Event streaming on a single broker (KRaft, no ZooKeeper), with a web UI behind a login.
 category: databases
-icon: kafka
+icon: ./icon.svg
 docs: https://kafka.apache.org/documentation/
 stateful: true
 min_memory_mb: 2048

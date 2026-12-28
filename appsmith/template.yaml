@@ -3,7 +3,7 @@ slug: appsmith
 version: 1.0.1
 description: Low-code platform for internal tools, admin panels and dashboards (Community Edition).
 category: dev-tools
-icon: appsmith
+icon: ./icon.svg
 docs: https://docs.appsmith.com/getting-started/setup/installation-guides/docker
 stateful: true
 min_memory_mb: 4096

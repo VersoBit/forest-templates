@@ -3,7 +3,7 @@ slug: qdrant
 version: 1.0.2
 description: Vector database for semantic search and RAG, with a web dashboard at /dashboard.
 category: ai
-icon: qdrant
+icon: ./icon.svg
 docs: https://qdrant.tech/documentation/
 stateful: true
 min_memory_mb: 512

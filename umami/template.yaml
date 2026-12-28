@@ -3,7 +3,7 @@ slug: umami
 version: 1.0.2
 description: Simple, fast, privacy-focused web analytics — a Google Analytics alternative.
 category: analytics
-icon: umami
+icon: ./icon.svg
 docs: https://umami.is/docs
 stateful: true
 min_memory_mb: 512

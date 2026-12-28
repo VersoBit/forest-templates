@@ -3,7 +3,7 @@ slug: paperclip
 version: 1.0.2
 description: Run a company of AI agents with org charts, goals, budgets and approvals, from one dashboard.
 category: ai
-icon: paperclip
+icon: ./icon.svg
 docs: https://docs.paperclip.ing/reference/deploy/docker/
 stateful: true
 min_memory_mb: 2048

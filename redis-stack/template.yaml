@@ -3,7 +3,7 @@ slug: redis-stack
 version: 1.0.2
 description: Redis with JSON, search, time series and probabilistic structures, plus the RedisInsight GUI behind a password.
 category: databases
-icon: redis
+icon: ./icon.svg
 docs: https://redis.io/docs/latest/operate/oss_and_stack/install/install-redis/install-redis-with-docker/
 stateful: true
 min_memory_mb: 512

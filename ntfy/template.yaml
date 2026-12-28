@@ -3,7 +3,7 @@ slug: ntfy
 version: 1.0.1
 description: Push notifications to your phone or desktop from any script with a simple HTTP PUT/POST.
 category: communication
-icon: ntfy
+icon: ./icon.svg
 docs: https://docs.ntfy.sh
 stateful: true
 min_memory_mb: 128

@@ -10,7 +10,7 @@ their image, whenever a download fails.
 ```
 <slug>/template.yaml   name, version, inputs, public services, min_forest, …
 <slug>/compose.yaml    the stack (Compose, with ${INPUT} and ${{ forest.url(service) }} placeholders)
-<slug>/icon.svg        optional (or an operator-configured icon key in template.yaml)
+<slug>/icon.svg        required local app icon (referenced as icon: ./icon.svg in template.yaml; no remote references)
 test                   check + boot a template locally, the same way CI does
 ```
 

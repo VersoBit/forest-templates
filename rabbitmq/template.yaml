@@ -3,7 +3,7 @@ slug: rabbitmq
 version: 1.0.1
 description: Message broker for queues and routing over AMQP, with its management UI.
 category: databases
-icon: rabbitmq
+icon: ./icon.svg
 docs: https://www.rabbitmq.com/docs
 stateful: true
 min_memory_mb: 512

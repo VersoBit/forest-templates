@@ -3,7 +3,7 @@ slug: paperless-ngx
 version: 1.0.2
 description: Scan, OCR and index your paper documents into a searchable archive.
 category: storage
-icon: paperlessngx
+icon: ./icon.svg
 docs: https://docs.paperless-ngx.com
 stateful: true
 min_memory_mb: 1024

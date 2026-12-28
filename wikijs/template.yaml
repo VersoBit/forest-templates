@@ -3,7 +3,7 @@ slug: wikijs
 version: 1.0.3
 description: Modern wiki with a Markdown and visual editor, search and fine-grained permissions.
 category: cms
-icon: wikidotjs
+icon: ./icon.svg
 docs: https://docs.requarks.io
 stateful: true
 min_memory_mb: 512

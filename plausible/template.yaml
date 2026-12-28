@@ -3,7 +3,7 @@ slug: plausible
 version: 1.0.2
 description: Privacy-friendly, cookie-free web analytics (Community Edition) with ClickHouse and PostgreSQL.
 category: analytics
-icon: plausibleanalytics
+icon: ./icon.svg
 docs: https://github.com/plausible/community-edition/wiki
 stateful: true
 min_memory_mb: 2048

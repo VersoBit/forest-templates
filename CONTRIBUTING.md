@@ -1,6 +1,6 @@
 # Adding or fixing a template
 
-1. Create `<slug>/template.yaml` and `<slug>/compose.yaml`. The format is documented in
+1. Create `<slug>/template.yaml`, `<slug>/compose.yaml`, and `<slug>/icon.svg`. The format is documented in
    [Forest's COMPOSE_TEMPLATES.md §2](https://github.com/VersoBit/forest/blob/main/docs/COMPOSE_TEMPLATES.md#2-template-format-lane-b);
    the existing templates are good references (`umami` is small, `dify` is large).
 2. Run `./test <slug>` until it passes.
@@ -18,8 +18,9 @@
   (≤ 120 characters).
 - **Public services** `expose` their port; `health_check_path` when `/` is not a good health answer.
 - **Secrets** are inputs with `generate:` (never hard-coded), and every `${VAR}` in compose.yaml is an input.
-- **Icon**: `./icon.svg` (no scripts, event handlers or links) or a key served by the icon server the panel operator
-  configures (for example `n8n`).
+- **Icon**: `<slug>/icon.svg` referenced as `icon: ./icon.svg` in `template.yaml` (square `viewBox`, self-contained SVG
+  with no scripts, event handlers, links, embedded images, or remote references). Remote icon keys are not allowed in
+  catalog templates.
 - **`min_forest`** when the template needs a Forest feature newer than the oldest release that fetches this catalog;
   older panels skip it. Omit it unless the template truly needs a newer Forest feature.
 

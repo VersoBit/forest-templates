@@ -15,30 +15,54 @@ set -euo pipefail
 IMAGE=ghcr.io/versobit/forest-control-plane
 CURL=curlimages/curl:8.24.0
 TIMEOUT=${TIMEOUT:-900}
-forest=latest static=0 keep=0 slugs=()
-
-while (($#)); do
-    case $1 in
-        --forest) forest=${2:?--forest needs a version}; shift 2 ;;
-        --static) static=1; shift ;;
-        --keep) keep=1; shift ;;
-        -h | --help) sed -n '2,11p' "$0"; exit 0 ;;
-        -*) echo "unknown option $1" >&2; exit 2 ;;
-        *) slugs+=("${1%/}"); shift ;;
-    esac
-done
-
-if ((${#slugs[@]} == 0)); then
-    echo "usage: ./test <slug>... [--forest <version>|min] [--static] [--keep]" >&2
-    exit 2
-fi
-
-cd "$(dirname "$0")"
-failed=()
+inspected=' ' # images already checked (bash 3.2 has no associative arrays)
 
 fail() {
     echo "FAIL $slug: $*" >&2
     failed+=("$slug")
+}
+
+# Every catalog template ships a self-contained local ./icon.svg (no remote icons or active content).
+icon_ok() {
+    local dir=$1 icon="$1/icon.svg" size stripped
+    if ! grep -qx 'icon: \./icon\.svg' "$dir/template.yaml"; then
+        echo "  template.yaml must set \"icon: ./icon.svg\" (no remote icons or icon keys)" >&2
+        return 1
+    fi
+    if [[ -L $icon ]]; then
+        echo "  $icon: must not be a symlink" >&2
+        return 1
+    fi
+    if [[ ! -f $icon ]]; then
+        echo "  $icon: missing" >&2
+        return 1
+    fi
+    if [[ ! -s $icon ]]; then
+        echo "  $icon: empty" >&2
+        return 1
+    fi
+    size=$(wc -c < "$icon" | tr -d '[:space:]')
+    if (( size > 65536 )); then
+        echo "  $icon: exceeds 64KB ($size bytes)" >&2
+        return 1
+    fi
+    if ! grep -Eqi '<svg([[:space:]]|>)' "$icon" || ! grep -Eqi '</svg>' "$icon"; then
+        echo "  $icon: must be a valid SVG document" >&2
+        return 1
+    fi
+    if ! grep -Eqi 'viewBox=' "$icon"; then
+        echo "  $icon: missing viewBox attribute" >&2
+        return 1
+    fi
+    if grep -Eqi '<script|on[a-z]+=|href=|javascript:|<foreignObject|<image|@import|src=' "$icon"; then
+        echo "  $icon: must not contain scripts, event handlers, links, embedded images, or @import" >&2
+        return 1
+    fi
+    stripped=$(sed -E "s/xmlns=\"http:\/\/www\.w3\.org\/2000\/svg\"//g; s/xmlns='http:\/\/www\.w3\.org\/2000\/svg'//g" "$icon")
+    if grep -Eqi 'https?://|url\([[:space:]"'"'"']*(//|data:)|data:[a-z]+/' <<<"$stripped"; then
+        echo "  $icon: must not contain remote URLs or embedded data URIs" >&2
+        return 1
+    fi
 }
 
 # Forest's renderer: validation (import + catalog rules), the compose file as deployed, sample inputs, public services.
@@ -54,8 +78,6 @@ render() {
             artisan templates:render /t --env-file=/out/.env --public-file=/out/public.json >"$out/compose.yaml"
     fi
 }
-
-inspected=' ' # images already checked (bash 3.2 has no associative arrays)
 
 # Every image pinned, and published for amd64 + arm64 (Forest servers are both).
 images_ok() {
@@ -115,51 +137,82 @@ cleanup() {
     rm -rf "$out"
 }
 
-for slug in "${slugs[@]}"; do
-    if [[ ! -f $slug/template.yaml ]]; then
-        fail "no $slug/template.yaml"
-        continue
-    fi
-    if ! grep -qx "slug: $slug" "$slug/template.yaml"; then
-        fail "slug in template.yaml must be \"$slug\" (the directory name); panels skip a mismatch"
-        continue
+main() {
+    forest=latest static=0 keep=0 slugs=()
+
+    while (($#)); do
+        case $1 in
+            --forest) forest=${2:?--forest needs a version}; shift 2 ;;
+            --static) static=1; shift ;;
+            --keep) keep=1; shift ;;
+            -h | --help) sed -n '2,11p' "$0"; exit 0 ;;
+            -*) echo "unknown option $1" >&2; exit 2 ;;
+            *) slugs+=("${1%/}"); shift ;;
+        esac
+    done
+
+    if ((${#slugs[@]} == 0)); then
+        echo "usage: ./test <slug>... [--forest <version>|min] [--static] [--keep]" >&2
+        exit 2
     fi
 
-    version=$forest
-    if [[ $forest == min ]]; then
-        min=$(sed -n 's/^min_forest: *//p' "$slug/template.yaml")
-        if [[ -z $min ]]; then
-            echo "SKIP $slug: no min_forest"
+    cd "$(dirname "$0")"
+    failed=()
+
+    for slug in "${slugs[@]}"; do
+        if [[ ! -f $slug/template.yaml ]]; then
+            fail "no $slug/template.yaml"
             continue
         fi
-        version=v$min
-    fi
-
-    out=$(mktemp -d)
-    project=tpl-$slug
-    started=0
-    if [[ $keep == 0 ]]; then
-        trap cleanup EXIT
-    fi
-
-    echo "── $slug (Forest $version)"
-    if ! render "$slug" "$out" "$version"; then
-        fail "Forest's checks"
-    elif [[ $static == 0 ]]; then
-        if ! images_ok "$out/compose.yaml" "$out/.env"; then
-            fail "images"
-        elif ! boot "$out/compose.yaml" "$out/.env" "$out/public.json" "$project"; then
-            fail "boot"
+        if ! grep -qx "slug: $slug" "$slug/template.yaml"; then
+            fail "slug in template.yaml must be \"$slug\" (the directory name); panels skip a mismatch"
+            continue
         fi
-    fi
-    if [[ $keep == 0 ]]; then
-        cleanup
-        trap - EXIT
-    fi
-    [[ " ${failed[*]-} " == *" $slug "* ]] || echo "PASS $slug"
-done
+        if ! icon_ok "$slug"; then
+            fail "icon"
+            continue
+        fi
 
-if ((${#failed[@]})); then
-    echo "failed: ${failed[*]}" >&2
-    exit 1
+        version=$forest
+        if [[ $forest == min ]]; then
+            min=$(sed -n 's/^min_forest: *//p' "$slug/template.yaml")
+            if [[ -z $min ]]; then
+                echo "SKIP $slug: no min_forest"
+                continue
+            fi
+            version=v$min
+        fi
+
+        out=$(mktemp -d)
+        project=tpl-$slug
+        started=0
+        if [[ $keep == 0 ]]; then
+            trap cleanup EXIT
+        fi
+
+        echo "── $slug (Forest $version)"
+        if ! render "$slug" "$out" "$version"; then
+            fail "Forest's checks"
+        elif [[ $static == 0 ]]; then
+            if ! images_ok "$out/compose.yaml" "$out/.env"; then
+                fail "images"
+            elif ! boot "$out/compose.yaml" "$out/.env" "$out/public.json" "$project"; then
+                fail "boot"
+            fi
+        fi
+        if [[ $keep == 0 ]]; then
+            cleanup
+            trap - EXIT
+        fi
+        [[ " ${failed[*]-} " == *" $slug "* ]] || echo "PASS $slug"
+    done
+
+    if ((${#failed[@]})); then
+        echo "failed: ${failed[*]}" >&2
+        exit 1
+    fi
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+    main "$@"
 fi

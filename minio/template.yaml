@@ -3,7 +3,7 @@ slug: minio
 version: 1.0.3
 description: S3-compatible object storage with its web console (community build — upstream stopped publishing images).
 category: storage
-icon: minio
+icon: ./icon.svg
 docs: https://silo.pgsty.com/docs/
 stateful: true
 min_memory_mb: 512

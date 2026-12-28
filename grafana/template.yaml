@@ -3,7 +3,7 @@ slug: grafana
 version: 1.0.2
 description: Dashboards and alerting for metrics, logs and traces from any data source (OSS edition).
 category: monitoring
-icon: grafana
+icon: ./icon.svg
 docs: https://grafana.com/docs/grafana/latest/setup-grafana/configure-docker/
 stateful: true
 min_memory_mb: 512

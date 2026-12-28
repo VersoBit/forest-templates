@@ -3,7 +3,7 @@ slug: directus
 version: 1.0.2
 description: Instant REST + GraphQL API and no-code data studio on top of PostgreSQL.
 category: cms
-icon: directus
+icon: ./icon.svg
 docs: https://directus.io/docs/self-hosting/overview
 stateful: true
 min_memory_mb: 1024

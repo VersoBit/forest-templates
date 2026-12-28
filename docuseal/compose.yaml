@@ -1,0 +1,48 @@
+# Based on docusealco/docuseal docker-compose.yml (Caddy omitted because Forest routes HTTPS).
+services:
+  app:
+    image: docuseal/docuseal:3.4.4
+    restart: unless-stopped
+    expose: ["3000"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        cd /app
+        /app/bin/bundle exec rails db:migrate
+        exec /app/bin/bundle exec puma -C /app/config/puma.rb --dir /app
+    environment:
+      RAILS_ENV: production
+      FORCE_SSL: "true"
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE}
+      DATABASE_URL: postgresql://docuseal:${POSTGRES_PASSWORD}@postgres:5432/docuseal
+    volumes:
+      - docuseal-data:/data/docuseal
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:3000/up || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 120s
+
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: docuseal
+      POSTGRES_USER: docuseal
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - docuseal-postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U docuseal -d docuseal"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  docuseal-data:
+  docuseal-postgres:

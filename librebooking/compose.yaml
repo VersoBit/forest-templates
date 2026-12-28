@@ -1,0 +1,76 @@
+# Complete the installer at /install before sharing the public URL. The database and user are both named
+# librebooking. The jobs container runs the reminder schedule supplied by the image.
+services:
+  web:
+    image: librebooking/librebooking:8.0.0
+    restart: unless-stopped
+    expose: ['8080']
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      LB_DATABASE_NAME: librebooking
+      LB_DATABASE_USER: librebooking
+      LB_DATABASE_PASSWORD: ${DB_PASSWORD}
+      LB_DATABASE_HOSTSPEC: db
+      LB_INSTALL_PASSWORD: ${INSTALL_PASSWORD}
+      LB_DEFAULT_TIMEZONE: ${TIMEZONE}
+      LB_SCRIPT_URL: ${{ forest.url(web) }}/Web
+      LB_ADMIN_EMAIL: ${ADMIN_EMAIL}
+    volumes:
+      - librebooking-config:/config
+      - librebooking-uploads:/var/www/html/Web/uploads
+    healthcheck:
+      test: [CMD, php, -r, 'exit(@fsockopen("127.0.0.1",8080) ? 0 : 1);']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 65s
+
+  jobs:
+    image: librebooking/librebooking:8.0.0
+    restart: unless-stopped
+    command: [supercronic, /config/lb-jobs-cron]
+    depends_on:
+      web:
+        condition: service_healthy
+    environment:
+      LB_DATABASE_NAME: librebooking
+      LB_DATABASE_USER: librebooking
+      LB_DATABASE_PASSWORD: ${DB_PASSWORD}
+      LB_DATABASE_HOSTSPEC: db
+      LB_INSTALL_PASSWORD: ${INSTALL_PASSWORD}
+      LB_DEFAULT_TIMEZONE: ${TIMEZONE}
+      LB_SCRIPT_URL: ${{ forest.url(web) }}/Web
+      LB_ADMIN_EMAIL: ${ADMIN_EMAIL}
+    volumes:
+      - librebooking-config:/config
+      - librebooking-uploads:/var/www/html/Web/uploads
+    healthcheck:
+      test: [CMD-SHELL, grep -aq supercronic /proc/1/cmdline]
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+  db:
+    image: mariadb:11.8.10
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: librebooking
+      MARIADB_USER: librebooking
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - librebooking-db:/var/lib/mysql
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+volumes:
+  librebooking-config:
+  librebooking-uploads:
+  librebooking-db:

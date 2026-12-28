@@ -1,0 +1,126 @@
+# Standalone mode hosts one store and its dashboard on one domain. An internal RustFS bucket holds product photos.
+# Neither the object store nor an administrative console is exposed. Optional AI image processing and online
+# payments require separate configuration.
+services:
+  web:
+    image: synapsr/louez:3.2.1
+    restart: unless-stopped
+    expose: ['3000']
+    depends_on:
+      db:
+        condition: service_healthy
+      bucket:
+        condition: service_healthy
+    environment:
+      AUTH_SECRET: ${AUTH_SECRET}
+      CRON_SECRET: ${CRON_SECRET}
+      LOUEZ_MODE: standalone
+      LOUEZ_BILLING: 'off'
+      DATABASE_URL: mysql://louez:${DB_PASSWORD}@db:3306/louez
+      NEXT_PUBLIC_APP_URL: ${{ forest.url(web) }}
+      NEXT_PUBLIC_APP_DOMAIN: ${{ forest.domain(web) }}
+      AUTH_URL: ${{ forest.url(web) }}
+      AUTH_TRUST_HOST: 'true'
+      S3_ENDPOINT: http://storage:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: louez
+      S3_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY}
+      S3_SECRET_ACCESS_KEY: ${STORAGE_SECRET_KEY}
+      S3_PUBLIC_URL: /files
+    volumes:
+      - louez-data:/app/data
+    healthcheck:
+      test: [CMD, node, -e, 'require(''http'').get(''http://127.0.0.1:3000/'',r=>process.exit(r.statusCode<500?0:1)).on(''error'',()=>process.exit(1))']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 110s
+
+  db:
+    image: mysql:8.4.11
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: louez
+      MYSQL_USER: louez
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+    volumes:
+      - louez-db:/var/lib/mysql
+    healthcheck:
+      test: [CMD-SHELL, MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$$MYSQL_USER" "$$MYSQL_DATABASE" -e "SELECT 1"]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 45s
+
+  storage:
+    image: rustfs/rustfs:1.1.0
+    restart: unless-stopped
+    depends_on:
+      storage-init:
+        condition: service_healthy
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ACCESS_KEY: ${STORAGE_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${STORAGE_SECRET_KEY}
+      RUSTFS_CONSOLE_ENABLE: 'false'
+      RUSTFS_ADDRESS: :9000
+      RUSTFS_OBS_LOG_DIRECTORY: ''
+    volumes:
+      - louez-objects:/data
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, 'http://127.0.0.1:9000/health']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+  storage-init:
+    image: alpine:3.25.0
+    restart: unless-stopped
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        rm -f /tmp/forest-ready
+        chown 10001:10001 /data
+        touch /tmp/forest-ready
+        exec sleep infinity
+    volumes:
+      - louez-objects:/data
+    healthcheck:
+      test: [CMD, test, -f, /tmp/forest-ready]
+      interval: 5s
+      timeout: 6s
+      retries: 45
+      start_period: 8s
+
+  bucket:
+    image: amazon/aws-cli:2.44.8
+    restart: unless-stopped
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        rm -f /tmp/forest-ready
+        aws --endpoint-url http://storage:9000 s3api head-bucket --bucket louez 2>/dev/null ||
+          aws --endpoint-url http://storage:9000 s3api create-bucket --bucket louez
+        touch /tmp/forest-ready
+        exec sleep infinity
+    depends_on:
+      storage:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${STORAGE_SECRET_KEY}
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_EC2_METADATA_DISABLED: 'true'
+    healthcheck:
+      test: [CMD, test, -f, /tmp/forest-ready]
+      interval: 5s
+      timeout: 6s
+      retries: 45
+      start_period: 35s
+
+volumes:
+  louez-data:
+  louez-db:
+  louez-objects:

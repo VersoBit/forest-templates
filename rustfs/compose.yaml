@@ -1,0 +1,41 @@
+# Single-node RustFS object store with separate S3 API and console ports. Data lives in a named
+# volume; single-node durability is not replicated across hosts.
+services:
+  rustfs:
+    image: rustfs/rustfs:1.1.0
+    restart: unless-stopped
+    expose: ["9000", "9001"]
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_VOLUMES: /data
+      RUSTFS_OBS_LOG_DIRECTORY: ""
+    volumes:
+      - rustfs-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:9000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  console:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from :8080 --to rustfs:9001
+    expose: ["8080"]
+    depends_on:
+      rustfs:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/rustfs/console/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  rustfs-data:

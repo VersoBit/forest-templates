@@ -1,0 +1,26 @@
+name: RustFS
+slug: rustfs
+version: 1.0.0
+description: S3-compatible object storage with API and console for backups and files.
+category: storage
+icon: ./icon.svg
+docs: https://docs.rustfs.com/en/installation/container/docker
+stateful: true
+min_memory_mb: 512
+tags: [object storage, s3, buckets, backups]
+public:
+  - service: rustfs
+    port: 9000
+    health_check_path: /health
+  - service: console
+    port: 8080
+    health_check_path: /rustfs/console/
+inputs:
+  - key: RUSTFS_ACCESS_KEY
+    type: secret
+    generate: secret(16)
+    label: Access key
+  - key: RUSTFS_SECRET_KEY
+    type: secret
+    generate: password(32)
+    label: Secret key

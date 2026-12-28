@@ -1,0 +1,58 @@
+# Based on growthbook/growthbook docker-compose.yml. The app serves its web UI on 3000 and API on
+# 3100; connect an analytics data source later to enable experiment analysis.
+services:
+  growthbook:
+    image: growthbook/growthbook:5.2.2
+    restart: unless-stopped
+    expose: ["3000", "3100"]
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MONGODB_URI: mongodb://growthbook:${MONGO_PASSWORD}@mongo:27017/growthbook?authSource=admin
+      APP_ORIGIN: ${{ forest.url(growthbook) }}
+      API_HOST: ${{ forest.url(growthbook-api) }}
+      JWT_SECRET: ${JWT_SECRET}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+    volumes:
+      - growthbook-uploads:/usr/local/src/app/packages/back-end/uploads
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 90s
+
+  mongo:
+    image: mongo:8.0.40
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: growthbook
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD}
+    volumes:
+      - growthbook-mongo:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet -u growthbook -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'db.adminCommand(\"ping\").ok' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  growthbook-api:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    command: caddy reverse-proxy --from :8080 --to growthbook:3100
+    expose: ["8080"]
+    depends_on:
+      growthbook:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthcheck || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  growthbook-uploads:
+  growthbook-mongo:

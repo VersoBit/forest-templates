@@ -1,6 +1,6 @@
 name: changedetection.io
 slug: changedetection
-version: 1.0.1
+version: 1.0.2
 description: Watch web pages for changes and get notified by email, Slack, Discord, ntfy and more.
 category: monitoring
 icon: ./icon.svg

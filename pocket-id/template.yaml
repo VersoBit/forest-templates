@@ -1,0 +1,19 @@
+name: Pocket ID
+slug: pocket-id
+version: 1.0.0
+description: Provide passkey sign-in to business applications with built-in OpenID Connect support.
+category: dev-tools
+icon: ./icon.svg
+docs: https://pocket-id.org/docs/setup/installation
+stateful: true
+min_memory_mb: 384
+tags: [passkeys, oidc, sso, authentication, login]
+public:
+  - service: web
+    port: 1411
+inputs:
+  - key: ENCRYPTION_KEY
+    type: secret
+    generate: secret(64)
+    label: Encryption key
+    description: Choose the final HTTPS domain before opening /setup and enrolling the first passkey.

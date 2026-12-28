@@ -1,0 +1,24 @@
+# For applications that support OpenID Connect directly. Protect /setup until you enroll the owner and a recovery
+# passkey. This template does not change proxy authentication.
+services:
+  web:
+    image: ghcr.io/pocket-id/pocket-id:v3.5.0
+    restart: unless-stopped
+    expose: ['1411']
+    environment:
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      APP_URL: ${{ forest.url(web) }}
+      TRUST_PROXY: 'true'
+    volumes:
+      - pocket-id-data:/app/data
+      - pocket-id-cache:/app/cache
+    healthcheck:
+      test: [CMD, /app/pocket-id, healthcheck]
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 20s
+
+volumes:
+  pocket-id-data:
+  pocket-id-cache:

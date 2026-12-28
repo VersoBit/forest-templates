@@ -1,0 +1,103 @@
+# Install the stable, checksummed HumHub 1.19.6 distribution on a dual-architecture Apache and PHP runtime. Finish
+# the web installer over HTTPS. A separate container runs the queue and cron tasks every minute. Back up the whole
+# application volume and MariaDB before using HumHub’s updater.
+services:
+  web:
+    image: webdevops/php-apache:8.4-alpine@sha256:10fd6aa85020cde99ae9d4e3cef9aee304d7bfed38c72b6cfdd5e7128ec9f9a7
+    restart: unless-stopped
+    expose: ['80']
+    depends_on:
+      install:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    environment:
+      WEB_DOCUMENT_ROOT: /app
+      PHP_MEMORY_LIMIT: 512M
+      PHP_UPLOAD_MAX_FILESIZE: 64M
+      PHP_POST_MAX_SIZE: 70M
+    volumes:
+      - humhub-app:/app
+    healthcheck:
+      test: [CMD, php, -r, 'exit(@fsockopen("127.0.0.1",80) ? 0 : 1);']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 65s
+
+  install:
+    image: alpine:3.25.0
+    restart: unless-stopped
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        rm -f /tmp/forest-ready
+        if [ ! -s /app/protected/yii ]; then
+            wget -O /tmp/humhub.tar.gz https://downloads.cdn.humhub.io/install/humhub-1.19.6.tar.gz
+            echo '693b3e9c2ffbe0edc948ec2554733c4b77f90e7bb0dee3a8286b53763a68578f  /tmp/humhub.tar.gz' | sha256sum -c -
+            tar -xzf /tmp/humhub.tar.gz -C /tmp
+            cp -a /tmp/humhub-1.19.6/. /app/
+            cp /app/.htaccess.dist /app/.htaccess
+            chown -R 1000:1000 /app
+            rm -rf /tmp/humhub-1.19.6 /tmp/humhub.tar.gz
+        fi
+        test -f /app/protected/vendor/autoload.php
+        touch /tmp/forest-ready
+        exec sleep infinity
+    volumes:
+      - humhub-app:/app
+    healthcheck:
+      test: [CMD, test, -f, /tmp/forest-ready]
+      interval: 5s
+      timeout: 6s
+      retries: 45
+      start_period: 120s
+
+  jobs:
+    image: webdevops/php-apache:8.4-alpine@sha256:10fd6aa85020cde99ae9d4e3cef9aee304d7bfed38c72b6cfdd5e7128ec9f9a7
+    restart: unless-stopped
+    entrypoint: [sh, -c]
+    command:
+      - |
+        while :; do
+            if [ -s /app/protected/config/dynamic.php ]; then
+                php /app/protected/yii queue/run
+                php /app/protected/yii cron/run
+            fi
+            touch /tmp/cron-running
+            sleep 60
+        done
+    depends_on:
+      web:
+        condition: service_healthy
+    volumes:
+      - humhub-app:/app
+    user: 1000:1000
+    healthcheck:
+      test: [CMD, php, -r, 'exit(is_file("/tmp/cron-running") && time() - filemtime("/tmp/cron-running") < 300 ? 0 : 1);']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+  db:
+    image: mariadb:11.8.10
+    restart: unless-stopped
+    command: [--character-set-server=utf8mb4, --collation-server=utf8mb4_unicode_ci]
+    environment:
+      MARIADB_DATABASE: humhub
+      MARIADB_USER: humhub
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+      MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
+    volumes:
+      - humhub-db:/var/lib/mysql
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+volumes:
+  humhub-app:
+  humhub-db:

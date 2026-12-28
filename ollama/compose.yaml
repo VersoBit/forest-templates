@@ -23,7 +23,7 @@ services:
       start_period: 120s
 
   ollama:
-    image: ollama/ollama:0.40.25
+    image: ollama/ollama:0.40.26
     restart: unless-stopped
     volumes:
       - ollama-data:/root/.ollama

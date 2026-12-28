@@ -1,0 +1,42 @@
+name: Lago
+slug: lago
+version: 1.0.0
+description: Meter usage, manage subscriptions and issue invoices for recurring and usage-based plans.
+category: business
+icon: ./icon.svg
+docs: https://github.com/getlago/lago/blob/v1.59.0/docker-compose.yml
+stateful: true
+min_memory_mb: 4096
+tags: [billing, subscriptions, metering, usage, invoices]
+public:
+  - service: web
+    port: 8080
+  - service: api
+    port: 3000
+    health_check_path: /health
+inputs:
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password
+  - key: SECRET_KEY_BASE
+    type: secret
+    generate: hex(128)
+    label: Rails session secret
+  - key: LAGO_ENCRYPTION_PRIMARY_KEY
+    type: secret
+    generate: secret(32)
+    label: Primary encryption key
+  - key: LAGO_ENCRYPTION_DETERMINISTIC_KEY
+    type: secret
+    generate: secret(32)
+    label: Deterministic encryption key
+  - key: LAGO_ENCRYPTION_KEY_DERIVATION_SALT
+    type: secret
+    generate: secret(32)
+    label: Key derivation salt
+  - key: DISABLE_SIGNUP
+    type: boolean
+    default: 'false'
+    label: Disable registration
+    description: Enable immediately after the first organization signs up.

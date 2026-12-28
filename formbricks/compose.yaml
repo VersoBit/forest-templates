@@ -1,0 +1,271 @@
+# The bundled Cube image needs two configuration files from the matching Formbricks release. The first start
+# fetches and checks their hashes before mounting them read-only. Update both hashes with the release. Provision
+# the first workspace before opening access. Configure mail before enabling verification or password resets.
+services:
+  web:
+    image: ghcr.io/formbricks/formbricks:6.3.2
+    restart: unless-stopped
+    expose: ['3000']
+    depends_on:
+      migrate:
+        condition: service_healthy
+      hub:
+        condition: service_healthy
+      cube:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      CRON_SECRET: ${CRON_SECRET}
+      AUTHZED_TOKEN: ${AUTHZED_TOKEN}
+      HUB_API_KEY: ${HUB_API_KEY}
+      CUBEJS_API_SECRET: ${CUBEJS_API_SECRET}
+      WEBAPP_URL: ${{ forest.url(web) }}
+      BETTER_AUTH_URL: ${{ forest.url(web) }}
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db:5432/formbricks?schema=public
+      REDIS_URL: redis://redis:6379
+      AUTHZED_ENABLED: 'true'
+      AUTHZED_INSECURE: 'true'
+      AUTHZED_ENDPOINT: spicedb:50051
+      AUTHZED_SYSTEM_KEY: formbricks
+      AUTHZED_CONSISTENCY: fully_consistent
+      HUB_API_URL: http://hub:8080
+      CUBEJS_API_URL: http://cube:4000
+      EMAIL_VERIFICATION_DISABLED: '1'
+      PASSWORD_RESET_DISABLED: '1'
+      TELEMETRY_DISABLED: '1'
+      SKIP_STARTUP_MIGRATION: 'true'
+    volumes:
+      - formbricks-uploads:/home/nextjs/apps/web/uploads
+      - formbricks-saml:/home/nextjs/apps/web/saml-connection
+    healthcheck:
+      test: [CMD, node, -e, 'require(''http'').get(''http://127.0.0.1:3000/health/ready'',r=>process.exit(r.statusCode<500?0:1)).on(''error'',()=>process.exit(1))']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 90s
+
+  migrate:
+    image: ghcr.io/formbricks/formbricks:6.3.2
+    restart: unless-stopped
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        rm -f /tmp/forest-ready
+        node /home/nextjs/validate-env.mjs
+        node packages/database/dist/scripts/apply-migrations.js
+        formbricks-authzed upgrade prepare
+        touch /tmp/forest-ready
+        exec sleep infinity
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      spicedb:
+        condition: service_healthy
+    environment:
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      CRON_SECRET: ${CRON_SECRET}
+      AUTHZED_TOKEN: ${AUTHZED_TOKEN}
+      HUB_API_KEY: ${HUB_API_KEY}
+      CUBEJS_API_SECRET: ${CUBEJS_API_SECRET}
+      WEBAPP_URL: ${{ forest.url(web) }}
+      BETTER_AUTH_URL: ${{ forest.url(web) }}
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db:5432/formbricks?schema=public
+      REDIS_URL: redis://redis:6379
+      AUTHZED_ENABLED: 'true'
+      AUTHZED_INSECURE: 'true'
+      AUTHZED_ENDPOINT: spicedb:50051
+      AUTHZED_SYSTEM_KEY: formbricks
+      AUTHZED_CONSISTENCY: fully_consistent
+      HUB_API_URL: http://hub:8080
+      CUBEJS_API_URL: http://cube:4000
+      EMAIL_VERIFICATION_DISABLED: '1'
+      PASSWORD_RESET_DISABLED: '1'
+      TELEMETRY_DISABLED: '1'
+    healthcheck:
+      test: [CMD, test, -f, /tmp/forest-ready]
+      interval: 5s
+      timeout: 6s
+      retries: 45
+      start_period: 100s
+
+  db:
+    image: pgvector/pgvector:pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: formbricks
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - formbricks-db:/var/lib/postgresql
+    shm_size: 512mb
+    healthcheck:
+      test: [CMD, pg_isready, -U, postgres, -d, formbricks]
+      interval: 6s
+      timeout: 6s
+      retries: 15
+      start_period: 20s
+
+  redis:
+    image: valkey/valkey:9.2.2-alpine3.25
+    restart: unless-stopped
+    command: [valkey-server, --appendonly, 'yes']
+    volumes:
+      - formbricks-redis:/data
+    healthcheck:
+      test: [CMD, valkey-cli, ping]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 10s
+
+  spice-db:
+    image: postgres:17.12-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: spicedb
+      POSTGRES_DB: spicedb
+      POSTGRES_PASSWORD: ${SPICEDB_PASSWORD}
+    volumes:
+      - spicedb-db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, spicedb, -d, spicedb]
+      interval: 6s
+      timeout: 6s
+      retries: 15
+      start_period: 20s
+
+  spicedb:
+    image: authzed/spicedb:v1.57.1-debug
+    restart: unless-stopped
+    entrypoint: [/bin/sh, -ec]
+    command: [/usr/local/bin/spicedb datastore migrate head && exec /usr/local/bin/spicedb serve]
+    depends_on:
+      spice-db:
+        condition: service_healthy
+    environment:
+      SPICEDB_DATASTORE_ENGINE: postgres
+      SPICEDB_DATASTORE_CONN_URI: postgresql://spicedb:${SPICEDB_PASSWORD}@spice-db:5432/spicedb?sslmode=disable
+      SPICEDB_GRPC_PRESHARED_KEY: ${AUTHZED_TOKEN}
+      SPICEDB_TELEMETRY_ENDPOINT: ''
+    healthcheck:
+      test: [CMD, /usr/local/bin/grpc_health_probe, '-addr=localhost:50051']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+  hub:
+    image: ghcr.io/formbricks/hub@sha256:a243c35fab23817194b44a6ec7a23646e8da092d753fe16dcd1eb8008f6f9f65
+    restart: unless-stopped
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        goose -dir /app/migrations postgres "$$DATABASE_URL" up
+        river migrate-up --database-url "$$DATABASE_URL"
+        exec /app/hub-api
+    depends_on:
+      migrate:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db:5432/formbricks?sslmode=disable
+      API_KEY: ${HUB_API_KEY}
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8080/health']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 50s
+
+  hub-worker:
+    image: ghcr.io/formbricks/hub@sha256:a243c35fab23817194b44a6ec7a23646e8da092d753fe16dcd1eb8008f6f9f65
+    restart: unless-stopped
+    entrypoint: [/app/hub-worker]
+    depends_on:
+      hub:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD}@db:5432/formbricks?sslmode=disable
+    healthcheck:
+      test: [CMD-SHELL, test "$$(readlink /proc/1/exe)" = /app/hub-worker]
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+  cube-config:
+    image: alpine:3.25.0
+    restart: unless-stopped
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        rm -f /tmp/forest-ready
+        set -eu
+        mkdir -p /config/model
+        for path in cube.js model/FeedbackRecords.js; do
+          case "$$path" in
+            cube.js) src=cube.js; sum=e30b9bb9c6bc9e0f5bdf5a1c36a7355a24678107340c0c6b39439e194d46f4bf ;;
+            *) src=schema/FeedbackRecords.js; sum=53b629be94cefd64390f6dda09aa0084270e9ccd135af42cdc715111343e5018 ;;
+          esac
+          dest="/config/$$path"
+          if ! echo "$$sum  $$dest" | sha256sum -c - >/dev/null 2>&1; then
+            wget -qO "$$dest.tmp" "https://raw.githubusercontent.com/formbricks/formbricks/6.3.2/docker/cube/$$src"
+            echo "$$sum  $$dest.tmp" | sha256sum -c -
+            chmod 644 "$$dest.tmp"
+            mv "$$dest.tmp" "$$dest"
+          fi
+        done
+        touch /tmp/forest-ready
+        exec sleep infinity
+    volumes:
+      - formbricks-cube:/config
+    healthcheck:
+      test: [CMD, test, -f, /tmp/forest-ready]
+      interval: 5s
+      timeout: 6s
+      retries: 45
+      start_period: 100s
+
+  cube:
+    image: ghcr.io/formbricks/cube:1.8.35-2
+    restart: unless-stopped
+    depends_on:
+      cube-config:
+        condition: service_healthy
+      hub:
+        condition: service_healthy
+    environment:
+      CUBEJS_API_SECRET: ${CUBEJS_API_SECRET}
+      CUBEJS_DB_TYPE: postgres
+      CUBEJS_DB_HOST: db
+      CUBEJS_DB_NAME: formbricks
+      CUBEJS_DB_USER: postgres
+      CUBEJS_DB_PASS: ${DB_PASSWORD}
+      CUBEJS_DB_PORT: '5432'
+      CUBEJS_JWT_ISSUER: formbricks-web
+      CUBEJS_JWT_AUDIENCE: formbricks-cube
+      CUBEJS_DEFAULT_API_SCOPES: meta,data
+      CUBEJS_EXTERNAL_DEFAULT: 'false'
+      CUBEJS_CACHE_AND_QUEUE_DRIVER: memory
+      CUBEJS_DB_QUERY_TIMEOUT: 60s
+    volumes:
+      - formbricks-cube:/cube/conf:ro
+    healthcheck:
+      test: [CMD, node, -e, 'require(''http'').get(''http://127.0.0.1:4000/readyz'',r=>process.exit(r.statusCode<500?0:1)).on(''error'',()=>process.exit(1))']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 65s
+
+volumes:
+  formbricks-uploads:
+  formbricks-saml:
+  formbricks-db:
+  formbricks-redis:
+  spicedb-db:
+  formbricks-cube:

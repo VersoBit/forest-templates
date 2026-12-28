@@ -1,0 +1,112 @@
+# Before opening the store the initializer runs CodeIgniter migrations, provisions the encryption key and replaces
+# the built-in administrator password. Retain the configuration volume when restoring a database to preserve the
+# encryption key and first-install marker.
+services:
+  web:
+    image: jekkos/opensourcepos:3.4.4
+    restart: unless-stopped
+    expose: ['80']
+    command: [apache2-foreground]
+    depends_on:
+      initialize:
+        condition: service_healthy
+    environment:
+      THROTTLE_KEY: ${THROTTLE_KEY}
+      CI_ENVIRONMENT: production
+      ALLOWED_HOSTNAMES: ${{ forest.domain(web) }},localhost,127.0.0.1
+      FORCE_HTTPS: 'true'
+      PHP_TIMEZONE: ${TIMEZONE}
+      MYSQL_USERNAME: ospos
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_DB_NAME: ospos
+      MYSQL_HOST_NAME: db
+      OSPOS_ENV_DIR: /run/ospos-config
+      OSPOS_ENV_GROUP: www-data
+    volumes:
+      - ospos-config:/run/ospos-config
+      - ospos-uploads:/app/public/uploads
+      - ospos-logs:/app/writable/logs
+    healthcheck:
+      test: [CMD, php, -r, 'exit(@fsockopen("127.0.0.1",80) ? 0 : 1);']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+  initialize:
+    image: jekkos/opensourcepos:3.4.4
+    restart: unless-stopped
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        rm -f /tmp/forest-ready
+        cd /app
+        php spark migrate --all
+        php spark env:provision
+        if [ ! -f /run/ospos-config/.forest-installed ]; then
+            php <<'PHP'
+        <?php
+        mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+        $$db = new mysqli(getenv('MYSQL_HOST_NAME'), getenv('MYSQL_USERNAME'), getenv('MYSQL_PASSWORD'), getenv('MYSQL_DB_NAME'));
+        $$hash = password_hash(getenv('ADMIN_PASSWORD'), PASSWORD_DEFAULT);
+        $$stmt = $$db->prepare("UPDATE ospos_employees SET password=?, hash_version=2 WHERE username='admin' AND person_id=1");
+        $$stmt->bind_param('s', $$hash);
+        $$stmt->execute();
+        if ($$stmt->affected_rows !== 1) {
+            throw new RuntimeException('Initial administrator not found');
+        }
+        PHP
+            touch /run/ospos-config/.forest-installed
+        fi
+        touch /tmp/forest-ready
+        exec sleep infinity
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      THROTTLE_KEY: ${THROTTLE_KEY}
+      CI_ENVIRONMENT: production
+      ALLOWED_HOSTNAMES: ${{ forest.domain(web) }},localhost,127.0.0.1
+      FORCE_HTTPS: 'true'
+      PHP_TIMEZONE: ${TIMEZONE}
+      MYSQL_USERNAME: ospos
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_DB_NAME: ospos
+      MYSQL_HOST_NAME: db
+      OSPOS_ENV_DIR: /run/ospos-config
+      OSPOS_ENV_GROUP: www-data
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+    volumes:
+      - ospos-config:/run/ospos-config
+      - ospos-uploads:/app/public/uploads
+      - ospos-logs:/app/writable/logs
+    healthcheck:
+      test: [CMD, test, -f, /tmp/forest-ready]
+      interval: 5s
+      timeout: 6s
+      retries: 45
+      start_period: 105s
+
+  db:
+    image: mariadb:11.8.10
+    restart: unless-stopped
+    command: [--character-set-server=utf8mb4, --collation-server=utf8mb4_unicode_ci]
+    environment:
+      MARIADB_DATABASE: ospos
+      MARIADB_USER: ospos
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+      MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
+    volumes:
+      - opensourcepos-db:/var/lib/mysql
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+volumes:
+  ospos-config:
+  ospos-uploads:
+  ospos-logs:
+  opensourcepos-db:

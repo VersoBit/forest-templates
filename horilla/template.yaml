@@ -1,0 +1,31 @@
+name: Horilla HR
+slug: horilla
+version: 1.0.0
+description: Open-source HR management for employees, leave, recruitment and attendance.
+category: business
+icon: ./icon.svg
+docs: https://github.com/horilla/horilla-hr/blob/2.0/docker/README.md
+stateful: true
+min_memory_mb: 2048
+tags: [hr, hrms, leave, employees, recruitment]
+public:
+  - service: nginx
+    port: 80
+    health_check_path: /health/
+inputs:
+  - key: SECRET_KEY
+    type: secret
+    generate: secret(64)
+    label: Django secret key
+  - key: POSTGRES_PASSWORD
+    type: secret
+    generate: password(32)
+    label: PostgreSQL password
+  - key: DB_INIT_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database init password
+  - key: REDIS_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Redis password

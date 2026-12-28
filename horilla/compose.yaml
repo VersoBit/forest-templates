@@ -1,0 +1,129 @@
+# Based on horilla/horilla-hr docker-compose.yml + docker-compose.prod.yml. Nginx serves static
+# files and proxies everything else (including protected media) to the Django web service.
+services:
+  nginx:
+    image: nginx:1.31.11-alpine
+    restart: unless-stopped
+    expose: ["80"]
+    depends_on:
+      web:
+        condition: service_healthy
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        cat >/etc/nginx/conf.d/default.conf <<'CONF'
+        server {
+          listen 80;
+          client_max_body_size 100m;
+          location /static/ {
+            alias /static/;
+          }
+          location / {
+            proxy_pass http://web:8000;
+            proxy_set_header Host $$host;
+            proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_redirect off;
+          }
+        }
+        CONF
+        exec nginx -g 'daemon off;'
+    volumes:
+      - horilla-static:/static:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/health/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  web:
+    image: horilla/horilla:2.6.4
+    restart: unless-stopped
+    expose: ["8000"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment: &horilla-env
+      DEBUG: "0"
+      HORILLA_ENV: production
+      DB_HOST: db
+      SECRET_KEY: ${SECRET_KEY}
+      ALLOWED_HOSTS: ${{ forest.domain(nginx) }},127.0.0.1,localhost
+      CSRF_TRUSTED_ORIGINS: ${{ forest.url(nginx) }}
+      DATABASE_URL: postgres://horilla:${POSTGRES_PASSWORD}@db:5432/horilla_db
+      DB_INIT_PASSWORD: ${DB_INIT_PASSWORD}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      SECURE_SSL_REDIRECT: "0"
+      HORILLA_TRUSTED_PROXIES: nginx
+      GUNICORN_LOG_LEVEL: info
+    volumes:
+      - horilla-static:/app/staticfiles
+      - horilla-media:/app/media
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1:8000/health/ || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 30
+      start_period: 300s
+
+  scheduler:
+    image: horilla/horilla:2.6.4
+    restart: unless-stopped
+    command: ["python", "manage.py", "run_scheduler"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    environment:
+      <<: *horilla-env
+      HORILLA_SKIP_RELEASE_TASKS: "1"
+    volumes:
+      - horilla-media:/app/media
+    healthcheck:
+      test: ["CMD-SHELL", "grep -q run_scheduler /proc/1/cmdline"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  db:
+    image: postgres:16.16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: horilla_db
+      POSTGRES_USER: horilla
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - horilla-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U horilla -d horilla_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  redis:
+    image: redis:8.12.2-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - horilla-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  horilla-static:
+  horilla-media:
+  horilla-postgres:
+  horilla-redis:

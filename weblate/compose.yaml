@@ -1,0 +1,80 @@
+# The official image supervises the application, Celery workers and scheduler. Shared state lives in /app/data.
+x-weblate-env: &weblate-env
+  WEBLATE_SITE_DOMAIN: ${{ forest.domain(weblate) }}
+  WEBLATE_ADMIN_EMAIL: ${ADMIN_EMAIL}
+  WEBLATE_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+  WEBLATE_SERVER_EMAIL: ${MAIL_FROM}
+  WEBLATE_DEFAULT_FROM_EMAIL: ${MAIL_FROM}
+  WEBLATE_EMAIL_HOST: ${SMTP_HOST}
+  WEBLATE_EMAIL_PORT: ${SMTP_PORT}
+  WEBLATE_EMAIL_HOST_USER: ${SMTP_USER}
+  WEBLATE_EMAIL_HOST_PASSWORD: ${SMTP_PASSWORD}
+  WEBLATE_EMAIL_USE_TLS: "1"
+  WEBLATE_ENABLE_HTTPS: "1"
+  WEBLATE_SECURE_PROXY_SSL_HEADER: HTTP_X_FORWARDED_PROTO,https
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  POSTGRES_DATABASE: weblate
+  POSTGRES_USER: weblate
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_PASSWORD: ${REDIS_PASSWORD}
+  REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+
+services:
+  weblate:
+    image: weblate/weblate:2026.12.2.0
+    restart: unless-stopped
+    expose: ["8080"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment: *weblate-env
+    volumes:
+      - weblate-data:/app/data
+      - weblate-cache:/app/cache
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sS --max-time 10 -o /dev/null -w '%{http_code}' -H 'Host: ${{ forest.domain(weblate) }}' -H 'X-Forwarded-Proto: https' http://127.0.0.1:8080/healthz/ | grep -qx 200"]
+      interval: 20s
+      timeout: 10s
+      retries: 30
+      start_period: 180s
+
+  postgres:
+    image: postgres:16.16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: weblate
+      POSTGRES_USER: weblate
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - weblate-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U weblate -d weblate"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  redis:
+    image: redis:8.12.2-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - weblate-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  weblate-data:
+  weblate-cache:
+  weblate-postgres:
+  weblate-redis:

@@ -1,0 +1,51 @@
+name: Weblate
+slug: weblate
+version: 1.0.0
+description: Translation management with review workflows and Git repository sync.
+category: dev-tools
+icon: ./icon.svg
+docs: https://docs.weblate.org/en/latest/admin/install/docker.html
+stateful: true
+min_memory_mb: 2048
+tags: [translations, localization, i18n, languages]
+public:
+  - service: weblate
+    port: 8080
+    health_check_path: /healthz/
+inputs:
+  - key: ADMIN_EMAIL
+    type: email
+    label: Admin email
+  - key: ADMIN_PASSWORD
+    type: secret
+    generate: password(24)
+    label: Admin password
+  - key: POSTGRES_PASSWORD
+    type: secret
+    generate: password(32)
+    label: PostgreSQL password
+  - key: REDIS_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Redis password
+  - key: MAIL_FROM
+    type: email
+    required: true
+    label: Verified sender address
+  - key: SMTP_HOST
+    type: string
+    required: true
+    label: Outgoing SMTP host
+    description: Use a working SMTP account with STARTTLS to deliver sign-in and invitation emails.
+  - key: SMTP_PORT
+    type: number
+    default: '587'
+    label: SMTP port
+  - key: SMTP_USER
+    type: string
+    required: true
+    label: SMTP username
+  - key: SMTP_PASSWORD
+    type: secret
+    required: true
+    label: SMTP password

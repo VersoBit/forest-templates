@@ -1,0 +1,17 @@
+# Stateless Gotenberg conversion API with HTTP basic authentication enabled. Keep it on a private
+# network when handling sensitive documents; restrict outbound access at the network edge.
+services:
+  gotenberg:
+    image: gotenberg/gotenberg:9.17.1
+    restart: unless-stopped
+    expose: ["3000"]
+    command: ["gotenberg", "--api-enable-basic-auth"]
+    environment:
+      GOTENBERG_API_BASIC_AUTH_USERNAME: ${GOTENBERG_USERNAME}
+      GOTENBERG_API_BASIC_AUTH_PASSWORD: ${GOTENBERG_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -u \"$$GOTENBERG_API_BASIC_AUTH_USERNAME:$$GOTENBERG_API_BASIC_AUTH_PASSWORD\" -o /dev/null http://127.0.0.1:3000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s

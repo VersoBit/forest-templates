@@ -1,0 +1,136 @@
+# The upstream CLI sets the company URL and creates an administrator before the web service starts. Reuse the
+# Laravel encryption key. The application image owns its source tree and the writable configuration, extensions,
+# themes and uploads have their own named volumes.
+services:
+  web:
+    image: ghcr.io/paymenter/paymenter:v1.6.1
+    restart: unless-stopped
+    expose: ['80']
+    depends_on:
+      initialize:
+        condition: service_healthy
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD}
+      APP_KEY: ${APP_KEY}
+      APP_URL: ${{ forest.url(web) }}
+      APP_ENV: production
+      APP_DEBUG: 'false'
+      CACHE_STORE: redis
+      REDIS_HOST: cache
+      DB_CONNECTION: mariadb
+      DB_HOST: db
+      DB_PORT: '3306'
+      DB_DATABASE: paymenter
+      DB_USERNAME: paymenter
+      PAYMENTER_SKIP_DEFAULT: 'false'
+    volumes:
+      - paymenter-config:/app/var
+      - paymenter-uploads:/app/storage/app/public
+      - paymenter-logs:/app/storage/logs
+      - paymenter-themes:/app/themes
+      - paymenter-extensions:/app/extensions
+    healthcheck:
+      test: [CMD, php, -r, 'exit(@fsockopen("127.0.0.1",80) ? 0 : 1);']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 100s
+
+  initialize:
+    image: ghcr.io/paymenter/paymenter:v1.6.1
+    restart: unless-stopped
+    entrypoint: [sh, -ec]
+    command:
+      - |
+        rm -f /tmp/forest-ready
+        cd /app
+        php artisan migrate --seed --force
+        if [ ! -f /app/var/.forest-installed ]; then
+            php artisan app:init "$$COMPANY_NAME" "$$APP_URL" --no-interaction
+            role=$$(php -r '
+                $$db = new PDO("mysql:host=db;dbname=paymenter", getenv("DB_USERNAME"), getenv("DB_PASSWORD"));
+                if ((int) $$db->query("SELECT COUNT(*) FROM users")->fetchColumn() === 0) {
+                    $$id = $$db->query("SELECT id FROM roles WHERE name = \"admin\"")->fetchColumn();
+                    if (!$$id) exit(1);
+                    echo (int) $$id;
+                }')
+            if [ -n "$$role" ]; then
+                php artisan app:user:create Site Administrator "$$ADMIN_EMAIL" "$$ADMIN_PASSWORD" "$$role" --no-interaction
+            fi
+            touch /app/var/.forest-installed
+        fi
+        touch /tmp/forest-ready
+        exec sleep infinity
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD}
+      APP_KEY: ${APP_KEY}
+      APP_URL: ${{ forest.url(web) }}
+      APP_ENV: production
+      APP_DEBUG: 'false'
+      CACHE_STORE: redis
+      REDIS_HOST: cache
+      DB_CONNECTION: mariadb
+      DB_HOST: db
+      DB_PORT: '3306'
+      DB_DATABASE: paymenter
+      DB_USERNAME: paymenter
+      PAYMENTER_SKIP_DEFAULT: 'false'
+      COMPANY_NAME: ${COMPANY_NAME}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+    volumes:
+      - paymenter-config:/app/var
+      - paymenter-uploads:/app/storage/app/public
+      - paymenter-logs:/app/storage/logs
+      - paymenter-themes:/app/themes
+      - paymenter-extensions:/app/extensions
+    healthcheck:
+      test: [CMD, test, -f, /tmp/forest-ready]
+      interval: 5s
+      timeout: 6s
+      retries: 45
+      start_period: 115s
+
+  db:
+    image: mariadb:11.8.10
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: paymenter
+      MARIADB_USER: paymenter
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+      MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
+    volumes:
+      - paymenter-db:/var/lib/mysql
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 30s
+
+  cache:
+    image: redis:8.12.2-alpine
+    restart: unless-stopped
+    command: [redis-server, --appendonly, 'yes']
+    volumes:
+      - paymenter-redis:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 10s
+
+volumes:
+  paymenter-config:
+  paymenter-uploads:
+  paymenter-logs:
+  paymenter-themes:
+  paymenter-extensions:
+  paymenter-db:
+  paymenter-redis:

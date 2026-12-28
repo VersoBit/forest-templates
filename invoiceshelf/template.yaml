@@ -1,0 +1,19 @@
+name: InvoiceShelf
+slug: invoiceshelf
+version: 1.0.0
+description: Create quotes, invoices and record payments for a small service business.
+category: business
+icon: ./icon.svg
+docs: https://github.com/InvoiceShelf/docker
+stateful: true
+min_memory_mb: 512
+tags: [invoices, invoicing, estimates, expenses, payments]
+public:
+  - service: webapp
+    port: 8080
+inputs:
+  - key: APP_KEY
+    type: secret
+    generate: secret(32)
+    label: Application key
+    description: Encrypts stored data and sessions. Keep it — changing it breaks existing data.

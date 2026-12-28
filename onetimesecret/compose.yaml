@@ -1,0 +1,44 @@
+# The simple authentication mode stores data in password-protected Valkey. To create the initial administrator,
+# run bin/ots customers create YOUR_EMAIL --role colonel inside the web service. Configure outbound SMTP for mail
+# delivery.
+services:
+  web:
+    image: onetimesecret/onetimesecret:v0.27.1
+    restart: unless-stopped
+    expose: ['3000']
+    depends_on:
+      valkey:
+        condition: service_healthy
+    environment:
+      SECRET: ${SECRET}
+      SESSION_SECRET: ${SESSION_SECRET}
+      VALKEY_URL: redis://:${VALKEY_PASSWORD}@valkey:6379/0
+      HOST: ${{ forest.domain(web) }}
+      SSL: 'true'
+      SESSION_COOKIE_SECURE: 'true'
+      RACK_ENV: production
+      AUTHENTICATION_MODE: simple
+    healthcheck:
+      test: [CMD, bin/healthcheck.sh]
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 90s
+
+  valkey:
+    image: valkey/valkey:9.2.2-alpine3.25
+    restart: unless-stopped
+    command: [valkey-server, --appendonly, 'yes', --requirepass, '${VALKEY_PASSWORD}']
+    environment:
+      VALKEYCLI_AUTH: ${VALKEY_PASSWORD}
+    volumes:
+      - onetimesecret-valkey:/data
+    healthcheck:
+      test: [CMD-SHELL, valkey-cli ping | grep -q PONG]
+      interval: 8s
+      timeout: 6s
+      retries: 15
+      start_period: 10s
+
+volumes:
+  onetimesecret-valkey:

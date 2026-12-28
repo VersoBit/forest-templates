@@ -1,0 +1,28 @@
+name: Onetime Secret
+slug: onetimesecret
+version: 1.0.0
+description: Share confidential notes with expiring, single-use links and optional recipient passphrases.
+category: dev-tools
+icon: ./icon.svg
+docs: https://docs.onetimesecret.com/en/self-hosting/
+stateful: true
+min_memory_mb: 1024
+tags: [password sharing, help desk, secret sharing, handoff]
+public:
+  - service: web
+    port: 3000
+    health_check_path: /health
+inputs:
+  - key: SECRET
+    type: secret
+    generate: hex(64)
+    label: Persistent encryption secret
+    description: Losing this secret makes existing data unreadable. Save it securely alongside your backup procedure.
+  - key: SESSION_SECRET
+    type: secret
+    generate: hex(64)
+    label: Session signing secret
+  - key: VALKEY_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Valkey password

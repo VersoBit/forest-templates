@@ -1,0 +1,14 @@
+name: Apache Answer
+slug: apache-answer
+version: 1.0.0
+description: Publish a searchable question and answer hub for customer support or internal product knowledge.
+category: communication
+icon: ./icon.svg
+docs: https://answer.apache.org/docs/installation/
+stateful: true
+min_memory_mb: 512
+tags: [customer support, knowledge base, questions, community]
+public:
+  - service: web
+    port: 80
+inputs: []

@@ -1,0 +1,61 @@
+name: Plunk
+slug: plunk
+version: 1.0.0
+description: Send transactional and marketing email through Amazon SES with a team dashboard and HTTP API.
+category: communication
+icon: ./icon.svg
+docs: https://docs.useplunk.com/self-hosting/docker
+stateful: true
+min_memory_mb: 3072
+tags: [transactional email, notifications, email api, campaigns]
+public:
+  - service: web
+    port: 8080
+  - service: api
+    port: 80
+inputs:
+  - key: AWS_SES_REGION
+    type: string
+    default: us-east-1
+    label: Amazon SES region
+    description: Use an SES account with a verified sending domain and configured DNS.
+  - key: AWS_SES_ACCESS_KEY_ID
+    type: secret
+    required: true
+    label: SES access key ID
+  - key: AWS_SES_SECRET_ACCESS_KEY
+    type: secret
+    required: true
+    label: SES secret access key
+  - key: SES_CONFIGURATION_SET
+    type: string
+    required: true
+    label: SES configuration set
+  - key: S3_ENDPOINT
+    type: string
+    required: true
+    label: S3-compatible storage endpoint
+  - key: S3_BUCKET
+    type: string
+    required: true
+    label: Upload bucket
+  - key: S3_PUBLIC_URL
+    type: string
+    required: true
+    label: Public base URL for uploaded assets
+  - key: S3_ACCESS_KEY_ID
+    type: secret
+    required: true
+    label: Storage key ID
+  - key: S3_ACCESS_KEY_SECRET
+    type: secret
+    required: true
+    label: Storage secret
+  - key: JWT_SECRET
+    type: secret
+    generate: hex(64)
+    label: Session signing secret
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password

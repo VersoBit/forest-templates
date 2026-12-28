@@ -1,0 +1,27 @@
+name: Keycloak
+slug: keycloak
+version: 1.0.0
+description: Identity and access management for SSO with OIDC and SAML.
+category: dev-tools
+icon: ./icon.svg
+docs: https://www.keycloak.org/server/containers
+stateful: true
+min_memory_mb: 1024
+tags: [identity, sso, oidc, saml, authentication]
+public:
+  - service: keycloak
+    port: 8080
+    health_check_path: /realms/master
+inputs:
+  - key: ADMIN_USERNAME
+    type: string
+    label: Bootstrap admin username
+    default: admin
+  - key: ADMIN_PASSWORD
+    type: secret
+    generate: password(24)
+    label: Bootstrap admin password
+  - key: POSTGRES_PASSWORD
+    type: secret
+    generate: password(32)
+    label: PostgreSQL password

@@ -2,7 +2,7 @@
 # Two public URLs: the S3 API (minio) and the web console (console, a proxy to MinIO's console port).
 services:
   minio:
-    image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z
+    image: pgsty/silo:RELEASE.2026-12-26T00-00-00Z
     restart: unless-stopped
     command: server /data --address ":9000" --console-address ":9001"
     expose: ["9000", "9001"]

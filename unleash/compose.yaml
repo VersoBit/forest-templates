@@ -1,0 +1,41 @@
+# Unleash server with PostgreSQL. The bootstrap admin credentials replace the defaults on first start.
+services:
+  unleash:
+    image: unleashorg/unleash-server:8.4.0
+    restart: unless-stopped
+    expose: ["4242"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://unleash:${POSTGRES_PASSWORD}@postgres:5432/unleash
+      DATABASE_SSL: "false"
+      UNLEASH_URL: ${{ forest.url(unleash) }}
+      UNLEASH_DEFAULT_ADMIN_USERNAME: admin
+      UNLEASH_DEFAULT_ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      LOG_LEVEL: info
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:4242/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  postgres:
+    image: postgres:16.16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: unleash
+      POSTGRES_USER: unleash
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - unleash-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U unleash -d unleash"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  unleash-postgres:

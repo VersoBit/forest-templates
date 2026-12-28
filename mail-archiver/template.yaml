@@ -1,0 +1,27 @@
+name: Mail Archiver
+slug: mail-archiver
+version: 1.0.0
+description: Archive business mailboxes in PostgreSQL and search across retained email and attachments.
+category: storage
+icon: ./icon.svg
+docs: https://github.com/s1t5/mail-archiver
+stateful: true
+min_memory_mb: 1536
+tags: [mail archive, email search, imap, records]
+public:
+  - service: web
+    port: 5000
+inputs:
+  - key: ADMIN_PASSWORD
+    type: secret
+    generate: password(24)
+    label: Administrator password
+    description: Sign in as admin to add the first mailbox.
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password
+  - key: TIMEZONE
+    type: string
+    default: Etc/UTC
+    label: IANA display time zone

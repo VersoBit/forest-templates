@@ -1,0 +1,22 @@
+name: Mautic
+slug: mautic
+version: 1.0.0
+description: Marketing automation with campaigns, lead segments and email journeys.
+category: communication
+icon: ./icon.svg
+docs: https://github.com/mautic/docker-mautic/blob/main/examples/basic/docker-compose.yml
+stateful: true
+min_memory_mb: 2048
+tags: [marketing, campaigns, automation, leads, email]
+public:
+  - service: mautic-web
+    port: 80
+inputs:
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password
+  - key: DB_ROOT_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database root password

@@ -1,0 +1,94 @@
+# Based on mautic/docker-mautic examples/basic/docker-compose.yml. Web, scheduler and queue
+# worker share the same Apache tag and the config, media and log volumes.
+x-mautic-volumes: &mautic-volumes
+  - mautic-config:/var/www/html/config
+  - mautic-logs:/var/www/html/var/logs
+  - mautic-media-files:/var/www/html/docroot/media/files
+  - mautic-media-images:/var/www/html/docroot/media/images
+
+services:
+  mautic-web:
+    image: mautic/mautic:7.2.4-apache
+    restart: unless-stopped
+    expose: ["80"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: &mautic-env
+      MAUTIC_DB_HOST: db
+      MAUTIC_DB_PORT: "3306"
+      MAUTIC_DB_DATABASE: mautic
+      MAUTIC_DB_USER: mautic
+      MAUTIC_DB_PASSWORD: ${DB_PASSWORD}
+      MAUTIC_MESSENGER_DSN_EMAIL: doctrine://default
+      MAUTIC_MESSENGER_DSN_HIT: doctrine://default
+    volumes: *mautic-volumes
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 100
+      start_period: 60s
+
+  # Both job services run the installer wait script until the web wizard has finished.
+  mautic-cron:
+    image: mautic/mautic:7.2.4-apache
+    restart: unless-stopped
+    depends_on:
+      mautic-web:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    environment:
+      <<: *mautic-env
+      DOCKER_MAUTIC_ROLE: mautic_cron
+    volumes: *mautic-volumes
+    healthcheck:
+      test: ["CMD-SHELL", "grep -aqE '[w]ait_for_mautic_install\\.sh|^(/usr/sbin/)?[c]ron' /proc/[0-9]*/cmdline 2>/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  mautic-worker:
+    image: mautic/mautic:7.2.4-apache
+    restart: unless-stopped
+    depends_on:
+      mautic-web:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    environment:
+      <<: *mautic-env
+      DOCKER_MAUTIC_ROLE: mautic_worker
+    volumes: *mautic-volumes
+    healthcheck:
+      test: ["CMD-SHELL", "grep -aqE '[w]ait_for_mautic_install\\.sh|[s]upervisord' /proc/[0-9]*/cmdline 2>/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  db:
+    image: mysql:8.4.7
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: mautic
+      MYSQL_USER: mautic
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - mautic-mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin --user=mautic --password=\"$$MYSQL_PASSWORD\" ping || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  mautic-config:
+  mautic-logs:
+  mautic-media-files:
+  mautic-media-images:
+  mautic-mysql:

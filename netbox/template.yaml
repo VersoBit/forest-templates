@@ -1,0 +1,45 @@
+name: NetBox
+slug: netbox
+version: 1.0.0
+description: Inventory racks, devices, IP addresses, circuits and network changes in one system of record.
+category: business
+icon: ./icon.svg
+docs: https://github.com/netbox-community/netbox-docker/blob/release/docker-compose.yml
+stateful: true
+min_memory_mb: 2560
+tags: [ipam, dcim, networks, racks, inventory]
+public:
+  - service: web
+    port: 8080
+    health_check_path: /login/
+inputs:
+  - key: ADMIN_EMAIL
+    type: email
+    default: admin@example.com
+    label: Administrator email
+    description: Use an address you control.
+  - key: ADMIN_PASSWORD
+    type: secret
+    generate: password(24)
+    label: Administrator password
+    description: Use the admin username and this password on the first login.
+  - key: SECRET_KEY
+    type: secret
+    generate: secret(64)
+    label: Django secret key
+  - key: API_TOKEN_PEPPER_1
+    type: secret
+    generate: secret(64)
+    label: API token pepper
+  - key: DB_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Database password
+  - key: REDIS_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Task queue password
+  - key: REDIS_CACHE_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Cache password

@@ -1,0 +1,28 @@
+# The bundled frontend forwards requests to the API on loopback. Only the frontend is publicly reachable. Invoices
+# and organization data are stored on the data volume.
+services:
+  web:
+    image: ghcr.io/kittendevv/invio:v2.7.2
+    restart: unless-stopped
+    expose: ['8000']
+    environment:
+      ADMIN_USER: ${ADMIN_USER}
+      JWT_SECRET: ${JWT_SECRET}
+      ADMIN_PASS: ${ADMIN_PASSWORD}
+      ORIGIN: ${{ forest.url(web) }}
+      DATABASE_PATH: /app/data/invio.db
+      BACKEND_PORT: '3000'
+      FRONTEND_PORT: '8000'
+      BACKEND_URL: http://127.0.0.1:3000
+      DEMO_MODE: 'false'
+    volumes:
+      - invio-data:/app/data
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, 'http://127.0.0.1:8000/']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 55s
+
+volumes:
+  invio-data:

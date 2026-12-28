@@ -1,0 +1,50 @@
+# The Vikunja image runs as UID 1000 with no shell. Use the built-in health command and create the first user
+# in the web interface. Turn off registration after onboarding the team.
+services:
+  init:
+    image: alpine:3.23
+    restart: unless-stopped
+    user: "0"
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        rm -f /tmp/ready
+        chown 1000:1000 /data/files /data/db
+        touch /tmp/ready
+        exec sleep infinity
+    volumes:
+      - vikunja-files:/data/files
+      - vikunja-db:/data/db
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
+  vikunja:
+    image: vikunja/vikunja:2.9.1
+    restart: unless-stopped
+    expose: ["3456"]
+    depends_on:
+      init:
+        condition: service_healthy
+    environment:
+      VIKUNJA_SERVICE_PUBLICURL: ${{ forest.url(vikunja) }}/
+      VIKUNJA_SERVICE_SECRET: ${VIKUNJA_SECRET}
+      VIKUNJA_SERVICE_ENABLEREGISTRATION: ${ENABLE_REGISTRATION}
+      VIKUNJA_DATABASE_TYPE: sqlite
+      VIKUNJA_DATABASE_PATH: /db/vikunja.db
+    volumes:
+      - vikunja-files:/app/vikunja/files
+      - vikunja-db:/db
+    healthcheck:
+      test: ["CMD", "/app/vikunja/vikunja", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+volumes:
+  vikunja-files:
+  vikunja-db:

@@ -1,0 +1,45 @@
+# Back up the data protection keys alongside PostgreSQL. Size database storage for the complete mailbox archive
+# including attachments.
+services:
+  web:
+    image: s1t5/mailarchiver:2612.1
+    restart: unless-stopped
+    expose: ['5000']
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=mailarchive;Username=mailarchive;Password=${DB_PASSWORD};
+      Authentication__Username: admin
+      Authentication__Password: ${ADMIN_PASSWORD}
+      TimeZone__DisplayTimeZoneId: ${TIMEZONE}
+      ASPNETCORE_URLS: http://+:5000
+      ASPNETCORE_ENVIRONMENT: Production
+    volumes:
+      - mail-archiver-keys:/app/DataProtection-Keys
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, 'http://127.0.0.1:5000/']
+      interval: 12s
+      timeout: 6s
+      retries: 15
+      start_period: 85s
+
+  db:
+    image: postgres:17.12-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: mailarchive
+      POSTGRES_DB: mailarchive
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - mail-archiver-db:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, pg_isready, -U, mailarchive, -d, mailarchive]
+      interval: 6s
+      timeout: 6s
+      retries: 15
+      start_period: 20s
+
+volumes:
+  mail-archiver-keys:
+  mail-archiver-db:

@@ -1,0 +1,49 @@
+name: Chatwoot CE
+slug: chatwoot
+version: 1.0.0
+description: Customer support platform with shared inboxes, live chat and email.
+category: communication
+icon: ./icon.svg
+docs: https://github.com/chatwoot/chatwoot/blob/v4.21.0/docker-compose.production.yaml
+stateful: true
+min_memory_mb: 2048
+tags: [support, help desk, shared inbox, live chat, customer service]
+public:
+  - service: rails
+    port: 3000
+    health_check_path: /api
+inputs:
+  - key: SECRET_KEY_BASE
+    type: secret
+    generate: hex(64)
+    label: Rails secret key
+    description: Signs sessions and tokens. Keep it stable across redeploys.
+  - key: POSTGRES_PASSWORD
+    type: secret
+    generate: password(32)
+    label: PostgreSQL password
+  - key: REDIS_PASSWORD
+    type: secret
+    generate: password(32)
+    label: Redis password
+  - key: MAIL_FROM
+    type: email
+    required: true
+    label: Verified sender address
+  - key: SMTP_HOST
+    type: string
+    required: true
+    label: Outgoing SMTP host
+    description: Use a working SMTP account with STARTTLS to deliver sign-in and invitation emails.
+  - key: SMTP_PORT
+    type: number
+    default: '587'
+    label: SMTP port
+  - key: SMTP_USER
+    type: string
+    required: true
+    label: SMTP username
+  - key: SMTP_PASSWORD
+    type: secret
+    required: true
+    label: SMTP password

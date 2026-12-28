@@ -1,0 +1,44 @@
+name: Fider
+slug: fider
+version: 1.0.0
+description: Customer feedback boards with voting and roadmap prioritization.
+category: communication
+icon: ./icon.svg
+docs: https://docs.fider.io/hosting-instance/
+stateful: true
+min_memory_mb: 512
+tags: [feedback, feature requests, voting, roadmap]
+public:
+  - service: fider
+    port: 3000
+inputs:
+  - key: JWT_SECRET
+    type: secret
+    generate: secret(64)
+    label: JWT secret
+    description: Signs login sessions. Keep it stable across redeploys.
+  - key: POSTGRES_PASSWORD
+    type: secret
+    generate: password(32)
+    label: PostgreSQL password
+  - key: MAIL_FROM
+    type: email
+    required: true
+    label: Verified sender address
+  - key: SMTP_HOST
+    type: string
+    required: true
+    label: Outgoing SMTP host
+    description: Use a working SMTP account with STARTTLS to deliver sign-in and invitation emails.
+  - key: SMTP_PORT
+    type: number
+    default: '587'
+    label: SMTP port
+  - key: SMTP_USER
+    type: string
+    required: true
+    label: SMTP username
+  - key: SMTP_PASSWORD
+    type: secret
+    required: true
+    label: SMTP password

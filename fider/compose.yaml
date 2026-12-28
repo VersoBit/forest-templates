@@ -1,0 +1,45 @@
+# Supply a working mail relay. Email sign-in and invitation links are delivered to end users via STARTTLS.
+services:
+  fider:
+    image: getfider/fider:v0.42.0
+    restart: unless-stopped
+    expose: ["3000"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      BASE_URL: ${{ forest.url(fider) }}
+      GO_ENV: production
+      DATABASE_URL: postgres://fider:${POSTGRES_PASSWORD}@postgres:5432/fider?sslmode=disable
+      JWT_SECRET: ${JWT_SECRET}
+      EMAIL_NOREPLY: ${MAIL_FROM}
+      EMAIL_SMTP_HOST: ${SMTP_HOST}
+      EMAIL_SMTP_PORT: ${SMTP_PORT}
+      EMAIL_SMTP_USERNAME: ${SMTP_USER}
+      EMAIL_SMTP_PASSWORD: ${SMTP_PASSWORD}
+      EMAIL_SMTP_ENABLE_STARTTLS: "true"
+    healthcheck:
+      test: ["CMD", "./fider", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  postgres:
+    image: postgres:17.9-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fider
+      POSTGRES_USER: fider
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - fider-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fider -d fider"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  fider-postgres:

@@ -1,0 +1,25 @@
+name: Vikunja
+slug: vikunja
+version: 1.0.0
+description: Task lists and kanban boards with due dates, labels and team collaboration.
+category: business
+icon: ./icon.svg
+docs: https://vikunja.io/docs/installing/
+stateful: true
+min_memory_mb: 512
+tags: [tasks, project management, kanban, gantt, calendar]
+public:
+  - service: vikunja
+    port: 3456
+    health_check_path: /api/v1/info
+inputs:
+  - key: VIKUNJA_SECRET
+    type: secret
+    generate: secret(64)
+    label: Service secret
+    description: Signs login tokens. Keep it stable across redeploys.
+  - key: ENABLE_REGISTRATION
+    type: boolean
+    default: 'true'
+    label: Allow account registration
+    description: Register the first user immediately. Disable registration after the team joins.

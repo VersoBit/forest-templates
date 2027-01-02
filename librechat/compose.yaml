@@ -2,7 +2,7 @@
 # user in the model picker. File chat (RAG API + pgvector) isn't included.
 services:
   librechat:
-    image: registry.librechat.ai/librechat-ai/librechat:v0.8.9
+    image: registry.librechat.ai/librechat-ai/librechat:v0.9.0
     restart: unless-stopped
     expose: ["3080"]
     depends_on:

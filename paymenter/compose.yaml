@@ -3,7 +3,7 @@
 # themes and uploads have their own named volumes.
 services:
   web:
-    image: ghcr.io/paymenter/paymenter:v1.6.1
+    image: ghcr.io/paymenter/paymenter:v1.6.3
     restart: unless-stopped
     expose: ['80']
     depends_on:
@@ -37,7 +37,7 @@ services:
       start_period: 100s
 
   initialize:
-    image: ghcr.io/paymenter/paymenter:v1.6.1
+    image: ghcr.io/paymenter/paymenter:v1.6.3
     restart: unless-stopped
     entrypoint: [sh, -ec]
     command:

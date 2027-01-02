@@ -1,6 +1,6 @@
 name: Mautic
 slug: mautic
-version: 1.0.0
+version: 1.0.1
 description: Marketing automation with campaigns, lead segments and email journeys.
 category: communication
 icon: ./icon.svg

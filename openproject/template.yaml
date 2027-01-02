@@ -1,6 +1,6 @@
 name: OpenProject
 slug: openproject
-version: 1.0.0
+version: 1.0.1
 description: Coordinate project schedules, work packages, milestones and team backlogs.
 category: business
 icon: ./icon.svg

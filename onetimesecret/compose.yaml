@@ -3,7 +3,7 @@
 # delivery.
 services:
   web:
-    image: onetimesecret/onetimesecret:v0.27.1
+    image: onetimesecret/onetimesecret:v0.27.2
     restart: unless-stopped
     expose: ['3000']
     depends_on:

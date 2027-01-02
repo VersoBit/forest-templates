@@ -1,6 +1,6 @@
 name: HumHub Community
 slug: humhub
-version: 1.0.0
+version: 1.0.1
 description: Set up a company intranet with team spaces, announcements, discussions and an employee directory.
 category: communication
 icon: ./icon.svg

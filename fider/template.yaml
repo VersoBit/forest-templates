@@ -1,6 +1,6 @@
 name: Fider
 slug: fider
-version: 1.0.0
+version: 1.0.1
 description: Customer feedback boards with voting and roadmap prioritization.
 category: communication
 icon: ./icon.svg

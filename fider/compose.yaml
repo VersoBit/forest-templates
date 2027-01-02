@@ -1,7 +1,7 @@
 # Supply a working mail relay. Email sign-in and invitation links are delivered to end users via STARTTLS.
 services:
   fider:
-    image: getfider/fider:v0.42.0
+    image: getfider/fider:v0.43.0
     restart: unless-stopped
     expose: ["3000"]
     depends_on:
@@ -26,7 +26,7 @@ services:
       start_period: 60s
 
   postgres:
-    image: postgres:17.9-alpine
+    image: postgres:17.12-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: fider

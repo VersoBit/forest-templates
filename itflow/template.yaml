@@ -1,6 +1,6 @@
 name: ITFlow
 slug: itflow
-version: 1.0.0
+version: 1.0.1
 description: Manage client assets, IT documentation, service tickets and billing for a managed service provider.
 category: business
 icon: ./icon.svg

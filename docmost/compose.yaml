@@ -2,7 +2,7 @@
 # avoids relying on a shell in the app image.
 services:
   docmost:
-    image: docmost/docmost:0.98.2
+    image: docmost/docmost:0.99.0
     restart: unless-stopped
     expose: ["3000"]
     depends_on:

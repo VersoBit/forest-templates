@@ -1,6 +1,6 @@
 name: Docmost
 slug: docmost
-version: 1.0.0
+version: 1.0.1
 description: Collaborative wiki and team docs with real-time editing and spaces.
 category: cms
 icon: ./icon.svg

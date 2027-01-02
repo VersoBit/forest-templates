@@ -1,6 +1,6 @@
 name: Activepieces CE
 slug: activepieces
-version: 1.0.0
+version: 1.0.1
 description: No-code workflow automation with webhooks, integrations and AI-ready pieces.
 category: automation
 icon: ./icon.svg

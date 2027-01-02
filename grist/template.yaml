@@ -1,6 +1,6 @@
 name: Grist
 slug: grist
-version: 1.0.0
+version: 1.0.1
 description: Spreadsheet-database hybrid for operational tools with formulas and linked tables.
 category: databases
 icon: ./icon.svg

@@ -1,7 +1,7 @@
 # Use the generated key at /boot for first-run setup. Set up authentication before sharing the site.
 services:
   grist:
-    image: gristlabs/grist:1.7.23
+    image: gristlabs/grist:1.7.24
     restart: unless-stopped
     expose: ["8484"]
     environment:

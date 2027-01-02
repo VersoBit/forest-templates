@@ -1,6 +1,6 @@
 name: GLPI
 slug: glpi
-version: 1.0.0
+version: 1.0.1
 description: Run an IT service desk, track hardware and software, and manage asset lifecycles.
 category: business
 icon: ./icon.svg

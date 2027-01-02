@@ -1,6 +1,6 @@
 name: Paymenter
 slug: paymenter
-version: 1.0.0
+version: 1.0.1
 description: Manage hosting subscriptions, recurring invoices, provisioning and support for web service customers.
 category: business
 icon: ./icon.svg

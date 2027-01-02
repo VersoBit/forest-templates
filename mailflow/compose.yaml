@@ -3,7 +3,7 @@
 # frontend and the Forest route.
 services:
   web:
-    image: ghcr.io/maathimself/mailflow-frontend:4.8.0
+    image: ghcr.io/maathimself/mailflow-frontend:4.8.3
     restart: unless-stopped
     expose: ['80']
     depends_on:
@@ -22,7 +22,7 @@ services:
       start_period: 30s
 
   backend:
-    image: ghcr.io/maathimself/mailflow-backend:4.8.0
+    image: ghcr.io/maathimself/mailflow-backend:4.8.3
     restart: unless-stopped
     expose: ['3000']
     depends_on:

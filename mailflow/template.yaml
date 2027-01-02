@@ -1,6 +1,6 @@
 name: MailFlow
 slug: mailflow
-version: 1.0.0
+version: 1.0.1
 description: Manage work email across multiple IMAP and SMTP accounts from a unified, self-hosted web inbox.
 category: communication
 icon: ./icon.svg

@@ -1,7 +1,7 @@
 # Open the site right after the first deploy: the first account created becomes the super admin.
 services:
   nocodb:
-    image: nocodb/nocodb:2026.12.0
+    image: nocodb/nocodb:2026.12.2
     restart: unless-stopped
     expose: ["8080"]
     depends_on:

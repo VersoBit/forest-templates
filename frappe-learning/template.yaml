@@ -1,6 +1,6 @@
 name: Frappe Learning
 slug: frappe-learning
-version: 1.0.0
+version: 1.0.1
 description: Create employee training courses, assessments and learning cohorts with progress tracking and certificates.
 category: business
 icon: ./icon.svg

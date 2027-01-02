@@ -2,7 +2,7 @@
 # network when handling sensitive documents; restrict outbound access at the network edge.
 services:
   gotenberg:
-    image: gotenberg/gotenberg:9.17.1
+    image: gotenberg/gotenberg:9.19.1
     restart: unless-stopped
     expose: ["3000"]
     command: ["gotenberg", "--api-enable-basic-auth"]

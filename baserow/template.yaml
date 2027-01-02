@@ -1,6 +1,6 @@
 name: Baserow
 slug: baserow
-version: 1.0.0
+version: 1.0.1
 description: Organize operations data in shared tables, create forms and build internal applications without coding.
 category: databases
 icon: ./icon.svg

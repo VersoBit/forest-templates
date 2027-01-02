@@ -1,6 +1,6 @@
 name: Infisical
 slug: infisical
-version: 1.0.0
+version: 1.0.1
 description: Manage application secrets, access policies and credentials for projects and deployment environments.
 category: dev-tools
 icon: ./icon.svg

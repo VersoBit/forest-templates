@@ -2,7 +2,7 @@
 # before calling its standard entrypoint.
 services:
   web:
-    image: infisical/infisical:v0.167.31
+    image: infisical/infisical:v0.167.32
     restart: unless-stopped
     expose: ['8080']
     entrypoint: [/bin/sh, -ec]

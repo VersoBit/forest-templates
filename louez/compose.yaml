@@ -37,7 +37,7 @@ services:
       start_period: 110s
 
   db:
-    image: mysql:8.4.11
+    image: mysql:8.4.13.1
     restart: unless-stopped
     environment:
       MYSQL_DATABASE: louez
@@ -76,7 +76,7 @@ services:
       start_period: 30s
 
   storage-init:
-    image: alpine:3.25.0
+    image: alpine:3.25.1
     restart: unless-stopped
     entrypoint: [sh, -ec]
     command:
@@ -95,7 +95,7 @@ services:
       start_period: 8s
 
   bucket:
-    image: amazon/aws-cli:2.44.8
+    image: amazon/aws-cli:2.44.11
     restart: unless-stopped
     entrypoint: [sh, -ec]
     command:

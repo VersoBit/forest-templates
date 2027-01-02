@@ -141,7 +141,7 @@ services:
       start_period: 20s
 
   spicedb:
-    image: authzed/spicedb:v1.57.1-debug
+    image: authzed/spicedb:v1.58.0-debug
     restart: unless-stopped
     entrypoint: [/bin/sh, -ec]
     command: [/usr/local/bin/spicedb datastore migrate head && exec /usr/local/bin/spicedb serve]
@@ -161,7 +161,7 @@ services:
       start_period: 30s
 
   hub:
-    image: ghcr.io/formbricks/hub@sha256:a243c35fab23817194b44a6ec7a23646e8da092d753fe16dcd1eb8008f6f9f65
+    image: ghcr.io/formbricks/hub@sha256:58c7386404aa0735b114a5ce647f99449882e19495bc8b66cc86ad5d9a4b9419
     restart: unless-stopped
     entrypoint: [sh, -ec]
     command:
@@ -183,7 +183,7 @@ services:
       start_period: 50s
 
   hub-worker:
-    image: ghcr.io/formbricks/hub@sha256:a243c35fab23817194b44a6ec7a23646e8da092d753fe16dcd1eb8008f6f9f65
+    image: ghcr.io/formbricks/hub@sha256:58c7386404aa0735b114a5ce647f99449882e19495bc8b66cc86ad5d9a4b9419
     restart: unless-stopped
     entrypoint: [/app/hub-worker]
     depends_on:
@@ -199,7 +199,7 @@ services:
       start_period: 30s
 
   cube-config:
-    image: alpine:3.25.0
+    image: alpine:3.25.1
     restart: unless-stopped
     entrypoint: [sh, -ec]
     command:
@@ -232,7 +232,7 @@ services:
       start_period: 100s
 
   cube:
-    image: ghcr.io/formbricks/cube:1.8.35-2
+    image: ghcr.io/formbricks/cube:1.8.47-2
     restart: unless-stopped
     depends_on:
       cube-config:

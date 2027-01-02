@@ -1,6 +1,6 @@
 name: LimeSurvey CE
 slug: limesurvey
-version: 1.0.0
+version: 1.0.1
 description: Conduct multilingual customer research and employee surveys with branching logic and response management.
 category: business
 icon: ./icon.svg

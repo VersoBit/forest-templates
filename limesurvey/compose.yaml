@@ -2,7 +2,7 @@
 # database. The image can reset the initial administrator password on restart.
 services:
   web:
-    image: acspri/limesurvey:7.16.0
+    image: acspri/limesurvey:7.16.1
     restart: unless-stopped
     expose: ['80']
     depends_on:

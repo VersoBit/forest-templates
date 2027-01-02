@@ -52,14 +52,14 @@ services:
       - inventree-static:/files/static:ro
       - inventree-media:/files/media:ro
     healthcheck:
-      test: [CMD, wget, -q, -O, /dev/null, 'http://127.0.0.1:8080/api/system/health/']
+      test: [CMD, wget, -q, -O, /dev/null, '--header=Host: ${{ forest.domain(proxy) }}', 'http://127.0.0.1:8080/api/system/health/']
       interval: 12s
       timeout: 6s
       retries: 15
       start_period: 30s
 
   inventree-server:
-    image: inventree/inventree:1.7.8
+    image: inventree/inventree:1.8.1
     restart: unless-stopped
     expose: ["8000"]
     depends_on:
@@ -102,7 +102,7 @@ services:
       start_period: 90s
 
   inventree-worker:
-    image: inventree/inventree:1.7.8
+    image: inventree/inventree:1.8.1
     restart: unless-stopped
     command: ["invoke", "worker"]
     depends_on:
@@ -121,7 +121,7 @@ services:
       start_period: 180s
 
   inventree-db:
-    image: postgres:17.9-alpine
+    image: postgres:17.12-alpine
     restart: unless-stopped
     environment:
       PGDATA: /var/lib/postgresql/data/pgdb

@@ -1,6 +1,6 @@
 name: InvenTree
 slug: inventree
-version: 1.0.0
+version: 1.0.1
 description: Manage parts, stock levels, suppliers and bills of materials.
 category: business
 icon: ./icon.svg

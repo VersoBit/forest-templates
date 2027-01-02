@@ -1,6 +1,6 @@
 name: Hoppscotch CE
 slug: hoppscotch
-version: 1.0.0
+version: 1.0.1
 description: Develop and document APIs with shared requests, collections, environments and test scripts.
 category: dev-tools
 icon: ./icon.svg

@@ -1,6 +1,6 @@
 name: ntfy
 slug: ntfy
-version: 1.0.2
+version: 1.0.3
 description: Push notifications to your phone or desktop from any script with a simple HTTP PUT/POST.
 category: communication
 icon: ./icon.svg

@@ -44,7 +44,7 @@ services:
       start_period: 30s
 
   frontend:
-    image: bigcapitalhq/webapp:v0.25.60
+    image: bigcapitalhq/webapp:v0.25.62
     restart: unless-stopped
     expose: ['80']
     healthcheck:
@@ -55,7 +55,7 @@ services:
       start_period: 30s
 
   server:
-    image: bigcapitalhq/server:v0.25.60
+    image: bigcapitalhq/server:v0.25.62
     restart: unless-stopped
     expose: ['3000']
     depends_on:
@@ -103,7 +103,7 @@ services:
       start_period: 115s
 
   migrate:
-    image: bigcapitalhq/server:v0.25.60
+    image: bigcapitalhq/server:v0.25.62
     restart: unless-stopped
     entrypoint: [sh, -ec]
     command:
@@ -212,7 +212,7 @@ services:
       start_period: 10s
 
   pdf:
-    image: gotenberg/gotenberg:9.17.1
+    image: gotenberg/gotenberg:9.19.1
     restart: unless-stopped
     command: [gotenberg, --chromium-disable-javascript]
     healthcheck:
@@ -242,7 +242,7 @@ services:
       start_period: 30s
 
   bucket:
-    image: amazon/aws-cli:2.44.8
+    image: amazon/aws-cli:2.44.11
     restart: unless-stopped
     entrypoint: [sh, -ec]
     command:

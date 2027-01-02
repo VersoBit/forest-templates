@@ -2,7 +2,7 @@
 # keys under Virtual Keys; clients call <url>/v1 with a virtual key or the master key.
 services:
   litellm:
-    image: ghcr.io/berriai/litellm:v1.115.1
+    image: ghcr.io/berriai/litellm:v1.116.0
     restart: unless-stopped
     expose: ["4000"]
     depends_on:

@@ -1,6 +1,6 @@
 name: Kimai
 slug: kimai
-version: 1.0.0
+version: 1.0.1
 description: Track billable time against projects and customers, approve timesheets and create invoices.
 category: business
 icon: ./icon.svg

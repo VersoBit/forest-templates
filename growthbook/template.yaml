@@ -1,6 +1,6 @@
 name: GrowthBook
 slug: growthbook
-version: 1.0.0
+version: 1.0.1
 description: Feature flags and A/B experiments with a warehouse data connection.
 category: analytics
 icon: ./icon.svg

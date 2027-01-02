@@ -1,6 +1,6 @@
 name: HeyForm CE
 slug: heyform
-version: 1.0.0
+version: 1.0.1
 description: Build and publish forms, surveys and intake workflows.
 category: business
 icon: ./icon.svg

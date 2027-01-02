@@ -2,7 +2,7 @@
 # the application key stable.
 services:
   web:
-    image: rajnandan1/kener:4.3.10
+    image: rajnandan1/kener:4.5.0
     restart: unless-stopped
     expose: ['3000']
     depends_on:

@@ -2,7 +2,7 @@
 # together. Restrict registration in the admin settings after first sign-in.
 services:
   web:
-    image: baserow/baserow:3.0.2
+    image: baserow/baserow:3.0.3
     restart: unless-stopped
     expose: ['80']
     environment:
@@ -19,7 +19,7 @@ services:
       interval: 12s
       timeout: 15s
       retries: 15
-      start_period: 150s
+      start_period: 600s
 
 volumes:
   baserow-data:

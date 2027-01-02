@@ -1,6 +1,6 @@
 name: Horilla HR
 slug: horilla
-version: 1.0.0
+version: 1.0.1
 description: Open-source HR management for employees, leave, recruitment and attendance.
 category: business
 icon: ./icon.svg

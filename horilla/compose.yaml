@@ -38,7 +38,7 @@ services:
       start_period: 60s
 
   web:
-    image: horilla/horilla:2.6.4
+    image: horilla/horilla:2.7.0
     restart: unless-stopped
     expose: ["8000"]
     depends_on:
@@ -67,10 +67,10 @@ services:
       interval: 20s
       timeout: 10s
       retries: 30
-      start_period: 300s
+      start_period: 900s
 
   scheduler:
-    image: horilla/horilla:2.6.4
+    image: horilla/horilla:2.7.0
     restart: unless-stopped
     command: ["python", "manage.py", "run_scheduler"]
     depends_on:

@@ -1,6 +1,6 @@
 name: Onetime Secret
 slug: onetimesecret
-version: 1.0.0
+version: 1.0.1
 description: Share confidential notes with expiring, single-use links and optional recipient passphrases.
 category: dev-tools
 icon: ./icon.svg

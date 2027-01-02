@@ -1,6 +1,6 @@
 name: Kener
 slug: kener
-version: 1.0.0
+version: 1.0.1
 description: Publish service uptime and maintenance windows, monitor endpoints and communicate incidents to customers.
 category: monitoring
 icon: ./icon.svg

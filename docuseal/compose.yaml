@@ -1,7 +1,7 @@
 # Based on docusealco/docuseal docker-compose.yml (Caddy omitted because Forest routes HTTPS).
 services:
   app:
-    image: docuseal/docuseal:3.4.4
+    image: docuseal/docuseal:3.4.5
     restart: unless-stopped
     expose: ["3000"]
     depends_on:

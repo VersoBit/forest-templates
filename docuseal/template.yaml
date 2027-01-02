@@ -1,6 +1,6 @@
 name: DocuSeal
 slug: docuseal
-version: 1.0.0
+version: 1.0.1
 description: Send agreements for e-signature and keep the signed PDFs.
 category: business
 icon: ./icon.svg

@@ -1,7 +1,7 @@
 # EspoCRM 10 installs and upgrades the database when Apache starts. Share data and customizations only.
 services:
   web:
-    image: espocrm/espocrm:10.1.10-apache
+    image: espocrm/espocrm:10.1.11-apache
     restart: unless-stopped
     expose: ['80']
     depends_on:
@@ -28,7 +28,7 @@ services:
       start_period: 95s
 
   daemon:
-    image: espocrm/espocrm:10.1.10-apache
+    image: espocrm/espocrm:10.1.11-apache
     restart: unless-stopped
     entrypoint: [docker-daemon.sh]
     depends_on:

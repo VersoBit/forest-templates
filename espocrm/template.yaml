@@ -1,6 +1,6 @@
 name: EspoCRM
 slug: espocrm
-version: 1.0.0
+version: 1.0.1
 description: Manage accounts, opportunities and follow-up tasks with a customizable sales pipeline.
 category: business
 icon: ./icon.svg

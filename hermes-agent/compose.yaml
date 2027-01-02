@@ -4,7 +4,7 @@
 # logins run in a console: `hermes model`.
 services:
   hermes:
-    image: nousresearch/hermes-agent:v1.1.2
+    image: nousresearch/hermes-agent:v1.1.3
     restart: unless-stopped
     # The edge reaches the dashboard from the Docker network: trust its X-Forwarded-* (secure cookies, per-client
     # login rate limit). The dashboard reads config.yaml when it starts, so the first boot restarts it once.
